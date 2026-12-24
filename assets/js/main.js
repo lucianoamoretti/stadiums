@@ -82,10 +82,10 @@ function renderPage() {
   $$('.lang button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   $('#main').innerHTML = `
   <section class="hero" id="inicio" data-view="hero" data-id="arena" style="--still:url(../photos/arena-wide.webp)">
-    <h1>${t.heroTitle}</h1>
+    <h1>${t.heroTitle.replace(', ', ',<br>')}</h1>
     <div class="hero-foot">
       <p>${t.heroText}</p>
-      <div><a class="btn btn-buy" href="#baixada">${t.heroGo}</a><button class="btn glass" type="button" data-act="explore" data-id="arena">${t.explore}</button></div>
+      <div><a class="btn btn-buy" href="#baixada">${t.heroGo}</a><button class="btn glass hero-3d" type="button" data-act="explore" data-id="arena">${t.explore}</button></div>
     </div>
   </section>
   ${STADIUMS.map(chapter).join('')}

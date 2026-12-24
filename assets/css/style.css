@@ -83,7 +83,7 @@ a { color: inherit; }
 /* ---------- abertura ---------- */
 .hero { min-height: 100svh; position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 104px var(--pad) 128px; touch-action: pan-y; cursor: grab; }
 .dragging { cursor: grabbing !important; }
-.hero h1 { font: 800 clamp(2.375rem, 6.6vw, 6.75rem)/.94 var(--display); font-stretch: 92%; letter-spacing: -.025em; max-width: 18ch; position: relative; z-index: 0; }
+.hero h1 { font: 800 clamp(2.25rem, min(6.6vw, 10.5svh), 6.75rem)/.94 var(--display); font-stretch: 92%; letter-spacing: -.025em; max-width: 18ch; position: relative; z-index: 0; }
 .hero-foot { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .hero-foot p { max-width: 38ch; font-size: 1.1875rem; line-height: 1.45; }
 .hero-foot div { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -131,8 +131,8 @@ h3 { font: 750 1.75rem/1.05 var(--display); font-stretch: 100%; letter-spacing: 
 
 /* sem WebGL: foto no lugar do modelo */
 .no3d #stage { display: none; }
-.no3d .show, .no3d .hero { background: var(--still) center/cover; }
-.no3d .tools { display: none; }
+.no3d .show, .no3d .hero { background: linear-gradient(var(--bg) 22%, transparent 62%), var(--still) center/cover; }
+.no3d .tools, .no3d .hero-3d { display: none; }
 
 /* ---------- doca ---------- */
 .dock { position: fixed; z-index: 20; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 7px; display: flex; gap: 6px; border-radius: 26px; max-width: calc(100vw - 20px); }
