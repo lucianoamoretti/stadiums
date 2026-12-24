@@ -24,7 +24,7 @@ Tudo fica em `assets/js/config.js`.
 
 - Textos (PT e EN), cores e câmeras: `assets/js/data.js`.
 - Fotos: `assets/photos/<estadio>-<nome>.webp` (grande, 3:2) e `<estadio>-<nome>-s.webp` (760 × 507). Para trocar um render por uma foto da peça impressa, salve com o mesmo nome.
-- Modelos 3D: `assets/models/<estadio>.glb`, exportados do Fusion, com os grupos `field`, `stands`, `upper` e `roof`.
+- Modelos 3D: `assets/models/<estadio>.glb`, exportados do Fusion, com um grupo por andar (`base`, `n1` a `n4` e `roof`). A altura de cada andar ao desmontar está em `lift`, no `data.js`.
 
 ## Testar no computador
 

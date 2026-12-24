@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js';
-import { STADIUMS, UI } from './data.js';
-import { initGlass } from './glass.js';
+import { CONFIG } from './config.js?v=2';
+import { STADIUMS, UI } from './data.js?v=2';
+import { initGlass } from './glass.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,7 +19,7 @@ const opened = new Set(); // estádios que a pessoa deixou desmontados
 
 const money = (id, qty = 1) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format((CONFIG.prices[id] || 0) * qty);
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
-const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp`;
+const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp${name === 'exp' ? '?v=2' : ''}`;
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
   x: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
@@ -189,7 +189,7 @@ function openViewer(id) {
     <button class="btn glass v-close" type="button" data-act="v-close">${icon.x}${t.close}</button>
     <div class="v-side panel glass" data-blur="9">
       <div><label for="v-range">${t.separate}</label><input id="v-range" type="range" min="0" max="100" value="${opened.has(id) ? 100 : 0}"></div>
-      <div class="chips" role="group" aria-label="${t.layers}">${s.layers.map((l) => `<button class="btn btn-line" type="button" data-act="v-layer" data-l="${l}" aria-pressed="true"><span>${t.layer[l]}</span></button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="${t.layers}">${Object.keys(s.lift).map((l) => `<button class="btn btn-line" type="button" data-act="v-layer" data-l="${l}" aria-pressed="true"><span>${s.levels[lang][l]}</span></button>`).join('')}</div>
       <div class="chips"><button class="btn btn-line" type="button" data-act="v-spin" aria-pressed="${stage.spinning}"><span>${t.spin}</span></button><button class="btn btn-line" type="button" data-act="v-night" aria-pressed="false"><span>${t.night}</span></button></div>
     </div>
     <p class="v-hint">${t.hint}</p>
@@ -214,7 +214,7 @@ function closeViewer() {
   exploring = false;
   $('#viewer').hidden = true;
   document.body.classList.remove('exploring', 'night');
-  byId[current].layers.forEach((l) => stage.setLayer(l, true));
+  Object.keys(byId[current].lift).forEach((l) => stage.setLayer(l, true));
   stage.setNight(false);
   stage.setExploring(false);
   section = null;
@@ -356,7 +356,7 @@ document.addEventListener('click', (e) => {
 renderPage();
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js');
+  const { createStage } = await import('./stage.js?v=2');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },

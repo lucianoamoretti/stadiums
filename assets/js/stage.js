@@ -59,8 +59,8 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb`).then((gltf) => {
-      for (const name of st.layers) {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=2`).then((gltf) => {
+      for (const name of Object.keys(st.lift)) {
         const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
         holder.add(o);
@@ -185,10 +185,10 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
       }
       if (!m.root.visible && !wasVisible) continue;
       m.root.position.y = m.y;
-      m.st.layers.forEach((name, i) => {
+      Object.entries(m.st.lift).forEach(([name, h], i) => {
         // montagem: cada andar desce um pouco depois do anterior
-        const t = on ? smooth((m.settle * 1.5) - i * 0.17) : 1;
-        const y = i * m.st.gap * (explode + (1 - t) * 1.35);
+        const t = on ? smooth((m.settle * 1.7) - i * 0.14) : 1;
+        const y = h * (explode + (1 - t) * 1.1);
         const g = m.layers[name];
         if (Math.abs(g.position.y - y) > 0.0005) { g.position.y = y; shadowDirty = true; moving = true; }
         const vis = !(on && hidden.has(name));
@@ -210,10 +210,10 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     const f = fit();
     // com os andares abertos a câmera recua e sobe junto
     const m = active && models.get(active);
-    const lift = m ? (m.st.layers.length - 1) * m.st.gap * explode : 0;
-    const d = (cam.d + lift * 2.1) * f;
+    const lift = m ? m.st.lift.roof * explode : 0;
+    const d = (cam.d + lift * 2.9) * f;
     const az = cam.az * RAD, el = cam.el * RAD;
-    target.set(cam.x, cam.y + lift * 0.5, cam.z);
+    target.set(cam.x, cam.y + lift * 0.45, cam.z);
     camera.position.set(
       target.x + Math.cos(el) * Math.sin(az) * d,
       Math.max(0.35, target.y + Math.sin(el) * d),
