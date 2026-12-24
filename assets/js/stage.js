@@ -1,0 +1,293 @@
+// Palco 3D: um único canvas fixo que mostra o estádio da seção visível.
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, PlaneGeometry, ShadowMaterial,
+  DirectionalLight, HemisphereLight, SpotLight, Vector3, PMREMGenerator, NeutralToneMapping,
+  PCFShadowMap, GLTFLoader, MeshoptDecoder, RoomEnvironment,
+} from '../vendor/three.bundle.min.js';
+
+const RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const TRAVEL = 46; // quanto o modelo anda na vertical ao trocar de estádio
+
+export function createStage(canvas, stadiums, { reducedMotion, onState }) {
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const camera = new PerspectiveCamera(20, 1, 1, 400);
+
+  const key = new DirectionalLight(0xfff1dc, 2.6);
+  key.position.set(-26, 40, 22);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 5, far: 110 });
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.03;
+  key.shadow.radius = 5;
+  const fill = new HemisphereLight(0xffffff, 0xb9c4d0, 0.5);
+  scene.add(key, fill);
+
+  // refletores do modo noturno
+  const floods = [[-11, 9], [11, 9], [-11, -9], [11, -9]].map(([x, z]) => {
+    const s = new SpotLight(0xf2f6ff, 0, 60, 0.75, 0.7, 1.2);
+    s.position.set(x, 15, z);
+    s.target.position.set(x * -0.15, 0, z * -0.15);
+    scene.add(s, s.target);
+    return s;
+  });
+
+  const floorMat = new ShadowMaterial({ opacity: 0.2 });
+  const floor = new Mesh(new PlaneGeometry(300, 300), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.01;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const models = new Map();
+  function load(id) {
+    if (models.has(id)) return models.get(id).ready;
+    const st = stadiums.find((s) => s.id === id);
+    const m = { id, st, root: new Group(), layers: {}, loaded: false, y: -TRAVEL, settle: 0 };
+    m.root.visible = false;
+    scene.add(m.root);
+    models.set(id, m);
+    m.ready = loader.loadAsync(`assets/models/${id}.glb`).then((gltf) => {
+      for (const name of st.layers) {
+        const o = gltf.scene.getObjectByName(name);
+        const holder = new Group();
+        holder.add(o);
+        m.layers[name] = holder;
+        m.root.add(holder);
+      }
+      m.root.traverse((o) => {
+        if (!o.isMesh) return;
+        const glass = o.material.name.startsWith('glass');
+        o.castShadow = !glass;
+        o.receiveShadow = true;
+        if (glass) {
+          o.material.opacity = 0.42;
+          o.material.depthWrite = false;
+          o.material.envMapIntensity = 1.6;
+        }
+      });
+      m.loaded = true;
+      shadowDirty = true;
+      wake();
+    }).catch((e) => { models.delete(id); scene.remove(m.root); throw e; });
+    return m.ready;
+  }
+
+  // estado alvo e atual
+  const cam = { az: 58, el: 22, d: 70, x: 0, y: 2, z: 0, ox: 0, oy: 0 };
+  const goal = { ...cam };
+  let active = null;
+  let direction = 1;
+  let explode = 0, explodeGoal = 0;
+  let night = 0, nightGoal = 0;
+  let spin = !reducedMotion;
+  let calm = false;       // galeria visível: sem giro automático
+  let lastDrag = -1e9;
+  let drift = 0;          // giro acumulado pelo usuário e pela apresentação
+  let exploring = false;
+  let W = 1, H = 1;
+  let shadowDirty = true;
+  const hidden = new Set();
+
+  function fit() {
+    // afasta a câmera em telas estreitas para o estádio caber inteiro
+    const a = W / H;
+    return a >= 1.5 ? 1 : a >= 1 ? 1.5 / a : 1.5 / Math.max(a, 0.62) * (a < 0.62 ? Math.pow(0.62 / a, 0.75) : 1);
+  }
+
+  function setView(view, { ox = 0, oy = 0, zoom = 1, keepDrift = false } = {}) {
+    const [az, el] = view.a;
+    if (!keepDrift) {
+      // guarda o ângulo atual e segue pelo caminho mais curto
+      const now = cam.az;
+      drift = 0;
+      goal.az = az + 360 * Math.round((now - az) / 360);
+    }
+    goal.el = el;
+    goal.d = view.d * zoom;
+    goal.x = view.t[0]; goal.y = view.t[2]; goal.z = -view.t[1];
+    goal.ox = ox; goal.oy = oy;
+    wake();
+  }
+
+  function show(id, dir = 1) {
+    if (active === id) return;
+    direction = dir;
+    const first = active === null;
+    active = id;
+    const start = () => {
+      const m = models.get(id);
+      if (!m || active !== id) return;
+      if (Math.abs(m.y) > TRAVEL * 0.9 || !m.root.visible) m.y = first ? 0 : -direction * TRAVEL;
+      m.settle = reducedMotion ? 1 : Math.min(m.settle, 0);
+      if (reducedMotion) m.y = 0;
+      onState?.({ loading: false });
+      wake();
+    };
+    if (!models.get(id)?.loaded) onState?.({ loading: true });
+    load(id).then(start).catch(() => onState?.({ loading: false, failed: true }));
+    wake();
+  }
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, W < 800 ? 1.6 : 1.75));
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    wake();
+  }
+
+  let raf = 0, prev = 0, idle = 0;
+  function wake() { idle = 0; if (!raf && !document.hidden) { prev = performance.now(); raf = requestAnimationFrame(tick); } }
+
+  function step(dt) {
+    let moving = false;
+    const k = 1 - Math.exp(-dt * (exploring ? 7 : 3.6));
+    const now = performance.now();
+    if (spin && !calm && now - lastDrag > 2500) { drift += dt * (exploring ? 9 : 5); moving = true; }
+    for (const p of ['el', 'd', 'x', 'y', 'z', 'ox', 'oy']) {
+      const diff = goal[p] - cam[p];
+      cam[p] += diff * k;
+      if (Math.abs(diff) > 0.002) moving = true;
+    }
+    const azDiff = goal.az + drift - cam.az;
+    cam.az += azDiff * k;
+    if (Math.abs(azDiff) > 0.01) moving = true;
+
+    if (Math.abs(explodeGoal - explode) > 0.0005) { explode += (explodeGoal - explode) * (1 - Math.exp(-dt * 5)); shadowDirty = true; moving = true; }
+    if (Math.abs(nightGoal - night) > 0.002) { night += (nightGoal - night) * (1 - Math.exp(-dt * 4)); shadowDirty = true; moving = true; }
+
+    for (const m of models.values()) {
+      if (!m.loaded) continue;
+      const on = m.id === active;
+      const target = on ? 0 : direction * TRAVEL;
+      const wasVisible = m.root.visible;
+      if (on) {
+        m.root.visible = true;
+        m.y += (0 - m.y) * (1 - Math.exp(-dt * 4.2));
+        if (Math.abs(m.y) < 0.01) m.y = 0;
+        if (m.settle < 1) { m.settle = Math.min(1, m.settle + dt / 2.1); }
+      } else if (m.root.visible) {
+        m.y += (target - m.y) * (1 - Math.exp(-dt * 3.4));
+        if (Math.abs(target - m.y) < TRAVEL * 0.08) { m.root.visible = false; m.settle = 0; }
+      }
+      if (!m.root.visible && !wasVisible) continue;
+      m.root.position.y = m.y;
+      m.st.layers.forEach((name, i) => {
+        // montagem: cada andar desce um pouco depois do anterior
+        const t = on ? smooth((m.settle * 1.5) - i * 0.17) : 1;
+        const y = i * m.st.gap * (explode + (1 - t) * 1.35);
+        const g = m.layers[name];
+        if (Math.abs(g.position.y - y) > 0.0005) { g.position.y = y; shadowDirty = true; moving = true; }
+        const vis = !(on && hidden.has(name));
+        if (g.visible !== vis) { g.visible = vis; shadowDirty = true; }
+      });
+      if (m.y !== 0 || m.settle < 1 || wasVisible !== m.root.visible) { shadowDirty = true; moving = true; }
+    }
+
+    key.intensity = 2.6 - 2.45 * night;
+    fill.intensity = 0.5 - 0.42 * night;
+    scene.environmentIntensity = 0.62 - 0.5 * night;
+    floods.forEach((f) => { f.intensity = 150 * night; f.visible = night > 0.01; });
+    floorMat.opacity = 0.2 + 0.2 * night;
+    return moving;
+  }
+
+  const target = new Vector3();
+  function render() {
+    const f = fit();
+    // com os andares abertos a câmera recua e sobe junto
+    const m = active && models.get(active);
+    const lift = m ? (m.st.layers.length - 1) * m.st.gap * explode : 0;
+    const d = (cam.d + lift * 2.1) * f;
+    const az = cam.az * RAD, el = cam.el * RAD;
+    target.set(cam.x, cam.y + lift * 0.5, cam.z);
+    camera.position.set(
+      target.x + Math.cos(el) * Math.sin(az) * d,
+      Math.max(0.35, target.y + Math.sin(el) * d),
+      target.z + Math.cos(el) * Math.cos(az) * d,
+    );
+    camera.lookAt(target);
+    camera.setViewOffset(W, H, -cam.ox * W, -cam.oy * H, W, H);
+    if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+    renderer.render(scene, camera);
+  }
+
+  function tick(t) {
+    raf = 0;
+    const dt = Math.min(0.05, (t - prev) / 1000 || 0.016);
+    prev = t;
+    const moving = step(dt);
+    render();
+    idle = moving ? 0 : idle + 1;
+    if (idle < 3 && !document.hidden) raf = requestAnimationFrame(tick);
+  }
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('resize', resize);
+  resize();
+
+  // arrastar para girar
+  const pointers = new Map();
+  let pinch = 0;
+  function bindDrag(el, { zoom = () => false } = {}) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a, input, .glass')) return;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      el.setPointerCapture?.(e.pointerId);
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p[0], dy = e.clientY - p[1];
+      p[0] = e.clientX; p[1] = e.clientY;
+      if (pointers.size === 2 && zoom()) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) goal.d = clamp(goal.d * pinch / dist, 9, 110);
+        pinch = dist;
+      } else {
+        drift -= dx * 0.28;
+        if (zoom() || e.pointerType === 'mouse') goal.el = clamp(goal.el + dy * 0.2, 3, 89);
+      }
+      lastDrag = performance.now();
+      wake();
+    });
+    const end = (e) => { pointers.delete(e.pointerId); pinch = 0; if (!pointers.size) el.classList.remove('dragging'); };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', (e) => {
+      if (!zoom()) return;
+      e.preventDefault();
+      goal.d = clamp(goal.d * Math.exp(e.deltaY * 0.0011), 9, 110);
+      lastDrag = performance.now();
+      wake();
+    }, { passive: false });
+  }
+
+  return {
+    load, show, setView, bindDrag, wake,
+    setExplode(v) { explodeGoal = v; wake(); },
+    setNight(v) { nightGoal = v ? 1 : 0; wake(); },
+    setSpin(v) { spin = v; lastDrag = -1e9; wake(); },
+    setCalm(v) { if (calm !== v) { calm = v; wake(); } },
+    setExploring(v) { exploring = v; wake(); },
+    setLayer(name, on) { on ? hidden.delete(name) : hidden.add(name); wake(); },
+    nudge(dx, dy, dz) { drift += dx; goal.el = clamp(goal.el + dy, 3, 89); goal.d = clamp(goal.d * dz, 9, 110); lastDrag = performance.now(); wake(); },
+    get spinning() { return spin; },
+    // usado nos testes
+    _advance(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); shadowDirty = true; render(); },
+  };
+}

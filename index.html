@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YAMA Stadiums: miniaturas de estádios impressas em 3D</title>
+<meta name="description" content="Fortim da Baixada, Olímpico Monumental, Arena do Grêmio, Croke Park, Tallaght Stadium e Aviva Stadium em miniaturas impressas em 3D. Gire, desmonte e escolha a sua.">
+<meta name="theme-color" content="#2458b4">
+<meta property="og:type" content="website">
+<meta property="og:title" content="YAMA Stadiums">
+<meta property="og:description" content="Seis estádios, camada por camada. Miniaturas impressas em 3D.">
+<meta property="og:image" content="https://lucianoamoretti.github.io/stadiums/assets/photos/arena-wide.webp">
+<link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/anybody-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="assets/vendor/three.bundle.min.js">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#baixada">Ir para os estádios</a>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header class="top glass">
+  <a class="brand" href="#inicio" aria-label="YAMA Stadiums"><span class="brand-mark" aria-hidden="true"></span><span>YAMA Stadiums</span></a>
+  <div class="lang" role="group" aria-label="Idioma / Language">
+    <button type="button" data-lang="pt" lang="pt">PT</button>
+    <button type="button" data-lang="en" lang="en">EN</button>
+  </div>
+</header>
+
+<main id="main">
+  <noscript><p class="noscript">Ative o JavaScript para ver os estádios em 3D. / Turn on JavaScript to see the stadiums in 3D.</p></noscript>
+</main>
+
+<nav class="dock glass" id="dock"></nav>
+<div class="viewer" id="viewer" hidden></div>
+<div class="loading glass" id="loading" role="status" hidden></div>
+<dialog class="lightbox" id="lightbox"></dialog>
+<dialog class="order" id="order"></dialog>
+
+<script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
