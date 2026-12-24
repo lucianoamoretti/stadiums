@@ -1,0 +1,6 @@
+name = "yama-stadiums-checkout"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_URL = "https://lucianoamoretti.github.io/stadiums/"

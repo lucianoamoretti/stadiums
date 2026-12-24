@@ -16,15 +16,17 @@ O endereço será `https://lucianoamoretti.github.io/stadiums/`.
 
 Tudo fica em `assets/js/config.js`.
 
-- `prices`: preço de cada estádio, em euros.
-- `whatsapp`: número com código do país, só dígitos. Com ele preenchido, o botão Comprar abre o WhatsApp com o pedido já escrito. Vazio, o pedido vai pelo Instagram.
+- `prices`: preço de cada estádio, em euros. `plain` é sem LED e `led` é com LED e stand.
+- `leadDays`: dias para imprimir, mínimo e máximo.
+- `stripe`: pagamento com cartão, desligado por enquanto. O passo a passo está em `stripe/README.md`.
+- `whatsapp`: número com código do país, só dígitos. Com ele preenchido, o carrinho abre o WhatsApp com o pedido já escrito. Vazio, o pedido vai pelo Instagram.
 - `instagram`: usuário, sem o @.
 
 ## Mudar textos e fotos
 
 - Textos (PT e EN), cores e câmeras: `assets/js/data.js`.
 - Fotos: `assets/photos/<estadio>-<nome>.webp` (grande, 3:2) e `<estadio>-<nome>-s.webp` (760 × 507). Para trocar um render por uma foto da peça impressa, salve com o mesmo nome.
-- Modelos 3D: `assets/models/<estadio>.glb`, exportados do Fusion, com um grupo por andar (`base`, `n1` a `n4` e `roof`). A altura de cada andar ao desmontar está em `lift`, no `data.js`.
+- Modelos 3D: `assets/models/<estadio>.glb`, exportados do Fusion, com um grupo por andar (`base`, `n1` a `n4` e `roof`), mais o `stand` e os LEDs (`led0` a `led3`). A altura de cada andar ao desmontar está em `lift`, no `data.js`.
 
 ## Testar no computador
 

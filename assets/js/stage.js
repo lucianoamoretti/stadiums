@@ -1,9 +1,9 @@
 // Palco 3D: um único canvas fixo que mostra o estádio da seção visível.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, PlaneGeometry, ShadowMaterial,
-  DirectionalLight, HemisphereLight, SpotLight, Vector3, PMREMGenerator, NeutralToneMapping,
-  PCFShadowMap, GLTFLoader, MeshoptDecoder, RoomEnvironment,
-} from '../vendor/three.bundle.min.js';
+  DirectionalLight, HemisphereLight, SpotLight, Vector3, Box3, PMREMGenerator, NeutralToneMapping,
+  PCFShadowMap, Sprite, SpriteMaterial, CanvasTexture, AdditiveBlending, GLTFLoader, MeshoptDecoder, RoomEnvironment,
+} from '../vendor/three.bundle.min.js?v=3';
 
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -34,14 +34,21 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   const fill = new HemisphereLight(0xffffff, 0xb9c4d0, 0.5);
   scene.add(key, fill);
 
-  // refletores do modo noturno
-  const floods = [[-11, 9], [11, 9], [-11, -9], [11, -9]].map(([x, z]) => {
-    const s = new SpotLight(0xf2f6ff, 0, 60, 0.75, 0.7, 1.2);
-    s.position.set(x, 15, z);
-    s.target.position.set(x * -0.15, 0, z * -0.15);
-    scene.add(s, s.target);
-    return s;
+  // versão com LED: uma luz por refletor da miniatura
+  const STAND = 1.36; // altura que o stand acrescenta, em cm
+  const floods = [0, 1, 2, 3].map(() => {
+    const l = new SpotLight(0xfff3dd, 0, 70, 1.02, 0.85, 1.25);
+    l.visible = false;
+    scene.add(l, l.target);
+    return l;
   });
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 128;
+  const gx = glowCanvas.getContext('2d');
+  const gr = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.12, 'rgba(255,242,214,.55)'); gr.addColorStop(0.4, 'rgba(255,232,190,.13)'); gr.addColorStop(1, 'rgba(255,225,180,0)');
+  gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+  const glowTexture = new CanvasTexture(glowCanvas);
 
   const floorMat = new ShadowMaterial({ opacity: 0.2 });
   const floor = new Mesh(new PlaneGeometry(300, 300), floorMat);
@@ -59,13 +66,28 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=2`).then((gltf) => {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=3`).then((gltf) => {
       for (const name of Object.keys(st.lift)) {
         const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
         holder.add(o);
         m.layers[name] = holder;
         m.root.add(holder);
+      }
+      m.stand = gltf.scene.getObjectByName('stand');
+      m.root.add(m.stand);
+      m.leds = [];
+      for (let i = 0; i < st.led.n; i++) {
+        const lamp = gltf.scene.getObjectByName(`led${i}`);
+        m.layers[st.led.layer].add(lamp);
+        lamp.traverse((o) => { if (o.isMesh) { o.material.emissive.set(0xfff0d6); m.lampMaterial = o.material; } });
+        const at = new Box3().setFromObject(lamp).getCenter(new Vector3());
+        const glow = new Sprite(new SpriteMaterial({ map: glowTexture, blending: AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
+        glow.position.copy(at);
+        glow.position.y -= 0.05;
+        glow.scale.setScalar(st.id === 'baixada' ? 2.6 : 3.8);
+        m.layers[st.led.layer].add(glow);
+        m.leds.push({ lamp, glow, at });
       }
       m.root.traverse((o) => {
         if (!o.isMesh) return;
@@ -184,7 +206,10 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
         if (Math.abs(target - m.y) < TRAVEL * 0.08) { m.root.visible = false; m.settle = 0; }
       }
       if (!m.root.visible && !wasVisible) continue;
-      m.root.position.y = m.y;
+      m.root.position.y = m.y + STAND * night;
+      m.stand.visible = night > 0.02;
+      if (m.lampMaterial) m.lampMaterial.emissiveIntensity = 7 * night;
+      m.leds.forEach((l) => { l.lamp.visible = night > 0.02; l.glow.visible = night > 0.05; l.glow.material.opacity = night; });
       Object.entries(m.st.lift).forEach(([name, h], i) => {
         // montagem: cada andar desce um pouco depois do anterior
         const t = on ? smooth((m.settle * 1.7) - i * 0.14) : 1;
@@ -197,10 +222,19 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
       if (m.y !== 0 || m.settle < 1 || wasVisible !== m.root.visible) { shadowDirty = true; moving = true; }
     }
 
-    key.intensity = 2.6 - 2.45 * night;
+    key.intensity = 2.6 - 2.3 * night;
     fill.intensity = 0.5 - 0.42 * night;
-    scene.environmentIntensity = 0.62 - 0.5 * night;
-    floods.forEach((f) => { f.intensity = 150 * night; f.visible = night > 0.01; });
+    scene.environmentIntensity = 0.62 - 0.46 * night;
+    const lit = models.get(active);
+    floods.forEach((f, i) => {
+      const led = lit?.loaded && night > 0.01 ? lit.leds[i] : null;
+      f.visible = !!led;
+      if (!led) return;
+      led.lamp.parent.updateWorldMatrix(true, false);
+      f.position.copy(led.at).applyMatrix4(led.lamp.parent.matrixWorld);
+      f.target.position.set(led.at.x * -0.12, lit.root.position.y + 0.3 + lit.st.lift[lit.st.led.layer] * explode * 0.25, led.at.z * -0.12);
+      f.intensity = (lit.leds.length === 2 ? 130 : 84) * Math.pow(led.at.length() / 8, 1.1) * night;
+    });
     floorMat.opacity = 0.2 + 0.2 * night;
     return moving;
   }
@@ -213,7 +247,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     const lift = m ? m.st.lift.roof * explode : 0;
     const d = (cam.d + lift * 2.9) * f;
     const az = cam.az * RAD, el = cam.el * RAD;
-    target.set(cam.x, cam.y + lift * 0.45, cam.z);
+    target.set(cam.x, cam.y + STAND * night * 0.6 + lift * 0.45, cam.z);
     camera.position.set(
       target.x + Math.cos(el) * Math.sin(az) * d,
       Math.max(0.35, target.y + Math.sin(el) * d),

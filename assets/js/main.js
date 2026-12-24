@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=2';
-import { STADIUMS, UI } from './data.js?v=2';
-import { initGlass } from './glass.js?v=2';
+import { CONFIG } from './config.js?v=3';
+import { STADIUMS, UI } from './data.js?v=3';
+import { initGlass } from './glass.js?v=3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -16,10 +16,15 @@ let section = null;
 let stage = null;
 let exploring = false;
 const opened = new Set(); // estádios que a pessoa deixou desmontados
+let lit = false;          // refletores acesos: mostra a versão com LED e o stand
+const choice = {};        // versão escolhida em cada estádio: 'plain' ou 'led'
 
-const money = (id, qty = 1) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format((CONFIG.prices[id] || 0) * qty);
+const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
+const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
+const pick = (id) => choice[id] || 'plain';
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
 const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp${name === 'exp' ? '?v=2' : ''}`;
+const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
   x: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
@@ -28,6 +33,13 @@ const icon = {
 };
 
 /* ---------- conteúdo ---------- */
+const leadNote = () => `<p class="lead">${t.lead(...CONFIG.leadDays)} <a href="${askUrl()}" target="_blank" rel="noopener">${t.ask}</a></p>`;
+const askUrl = () => (viaWa ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t.askText)}` : igUrl);
+const versions = (id, group) => `<fieldset class="versions"><legend>${t.option}</legend>${['plain', 'led'].map((o) => `
+  <label><input type="radio" name="${group}" value="${o}" data-version="${id}" ${pick(id) === o ? 'checked' : ''}>
+    <span class="v-name">${t[o]}</span><span class="v-price">${fmt(priceOf(id, o))}</span>
+    <span class="v-text">${o === 'led' ? t.ledText(byId[id].led.n) : t.plainText}</span></label>`).join('')}</fieldset>`;
+
 function chapter(s) {
   const c = s[lang];
   return `
@@ -46,6 +58,7 @@ function chapter(s) {
         </div>
         <div class="tools glass" data-blur="5">
           <button class="btn" type="button" data-act="open" data-id="${s.id}" aria-pressed="${opened.has(s.id)}"><span>${opened.has(s.id) ? t.putBack : t.takeApart}</span></button>
+          <button class="btn" type="button" data-act="light" data-id="${s.id}" aria-pressed="${lit}"><span>${t.lights}</span></button>
           <button class="btn" type="button" data-act="explore" data-id="${s.id}">${t.explore}</button>
         </div>
       </div>
@@ -66,12 +79,13 @@ function chapter(s) {
         </button>`).join('')}
       </div>
     </div>
-    <div class="buy panel glass" data-blur="9">
-      <strong>${s.name}</strong>
-      <dl><dt>${t.size}</dt><dd>${sizeText(s)}</dd></dl>
-      <dl><dt>${t.parts}</dt><dd>${c.parts}</dd></dl>
-      <dl><dt>${t.price}</dt><dd class="price">${money(s.id)}</dd></dl>
-      <button class="btn btn-buy" type="button" data-act="buy" data-id="${s.id}" aria-label="${t.buy}: ${s.name}">${t.buy}</button>
+    <div class="buy panel glass" data-view="buy" data-id="${s.id}" data-blur="9">
+      <div class="buy-name"><strong>${s.name}</strong><p>${sizeText(s)}. ${c.parts}.</p></div>
+      ${versions(s.id, `v-${s.id}`)}
+      <div class="buy-go">
+        <button class="btn btn-buy" type="button" data-act="add" data-id="${s.id}">${t.add}</button>
+        ${leadNote()}
+      </div>
     </div>
   </section>`;
 }
@@ -96,6 +110,8 @@ function renderPage() {
   $('#dock').setAttribute('aria-label', t.jump);
   $('#dock').innerHTML = STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp" width="112" height="75" alt="${s.name}"></a>`).join('')
     + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
+  $('.cart-btn .cart-label').textContent = t.cart;
+  countCart();
   $('#loading').textContent = t.loading;
   fitNames();
   initGlass();
@@ -122,7 +138,7 @@ function fitNames() {
 /* ---------- rolagem dirige o palco ---------- */
 function paint(id) {
   const s = byId[id], st = document.body.style;
-  st.setProperty('--bg', s.bg); st.setProperty('--glow', s.glow); st.setProperty('--ink', s.ink);
+  st.setProperty('--night', s.night); st.setProperty('--bg', s.bg); st.setProperty('--glow', s.glow); st.setProperty('--ink', s.ink);
   document.body.toggleAttribute('data-dark', s.dark);
   if (s.dark) document.body.dataset.dark = id;
   $('meta[name=theme-color]').content = s.bg;
@@ -153,6 +169,7 @@ function onScroll() {
       else if (view === 'story') stage.setView(s.story, wide ? { ox: i % 2 ? 0.23 : -0.23, zoom: 1.28 } : { oy: -0.24, zoom: 1.1 });
       else stage.setView(s.cam, { keepDrift: true, oy: 0.05 });
       stage.setCalm(view === 'gallery');
+      if (view === 'buy') stage.setView(lit ? s.stand : s.cam, { oy: -0.12, zoom: 1.1 });
       const next = STADIUMS[i + 1];
       if (view !== 'hero' && next) stage.load(next.id).catch(() => {});
       if (view === 'hero') stage.load('baixada').catch(() => {});
@@ -190,13 +207,14 @@ function openViewer(id) {
     <div class="v-side panel glass" data-blur="9">
       <div><label for="v-range">${t.separate}</label><input id="v-range" type="range" min="0" max="100" value="${opened.has(id) ? 100 : 0}"></div>
       <div class="chips" role="group" aria-label="${t.layers}">${Object.keys(s.lift).map((l) => `<button class="btn btn-line" type="button" data-act="v-layer" data-l="${l}" aria-pressed="true"><span>${s.levels[lang][l]}</span></button>`).join('')}</div>
-      <div class="chips"><button class="btn btn-line" type="button" data-act="v-spin" aria-pressed="${stage.spinning}"><span>${t.spin}</span></button><button class="btn btn-line" type="button" data-act="v-night" aria-pressed="false"><span>${t.night}</span></button></div>
+      <div class="chips"><button class="btn btn-line" type="button" data-act="v-spin" aria-pressed="${stage.spinning}"><span>${t.spin}</span></button><button class="btn btn-line" type="button" data-act="light" aria-pressed="${lit}"><span>${t.lights}</span></button></div>
     </div>
     <p class="v-hint">${t.hint}</p>
     <div class="v-views glass" role="group" aria-label="${t.views}">
       <button class="btn" type="button" data-act="v-view" data-v="all">${t.viewAll}</button>
       <button class="btn" type="button" data-act="v-view" data-v="top">${t.viewTop}</button>
       <button class="btn" type="button" data-act="v-view" data-v="pitch">${t.viewPitch}</button>
+      <button class="btn" type="button" data-act="v-view" data-v="stand">${t.viewStand}</button>
       <button class="btn btn-buy" type="button" data-act="buy" data-id="${id}">${t.buy}</button>
     </div>`;
   v.hidden = false;
@@ -213,9 +231,8 @@ function openViewer(id) {
 function closeViewer() {
   exploring = false;
   $('#viewer').hidden = true;
-  document.body.classList.remove('exploring', 'night');
+  document.body.classList.remove('exploring');
   Object.keys(byId[current].lift).forEach((l) => stage.setLayer(l, true));
-  stage.setNight(false);
   stage.setExploring(false);
   section = null;
   onScroll();
@@ -223,7 +240,7 @@ function closeViewer() {
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'v-range') stage.setExplode(e.target.value / 100); });
 addEventListener('keydown', (e) => {
-  if (!exploring || $('#order').open) return;
+  if (!exploring || od.open || cd.open) return;
   if (e.key === 'Escape') return closeViewer();
   if (e.key === 'Tab') {
     const f = $$('button, input', $('#viewer')), i = f.indexOf(document.activeElement);
@@ -256,47 +273,139 @@ lb.addEventListener('touchstart', (e) => { sx = e.touches.length === 1 ? e.touch
 lb.addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) movePhoto(dx < 0 ? 1 : -1); sx = null; });
 lb.addEventListener('close', () => lbFrom?.focus?.({ preventScroll: true }));
 
-/* ---------- comprar ---------- */
+/* ---------- refletores ---------- */
+function setLit(on) {
+  lit = on;
+  document.body.classList.toggle('night', on);
+  $$('[data-act=light]').forEach((b) => b.setAttribute('aria-pressed', on));
+  stage?.setNight(on);
+}
+// escolher a versão com LED acende o estádio
+function setVersion(id, opt) {
+  choice[id] = opt;
+  $$(`[data-version="${id}"]`).forEach((r) => { r.checked = r.value === opt; });
+  setLit(opt === 'led');
+  if (!od.open && !exploring && section?.dataset.view === 'buy') { section = null; onScroll(); }
+}
+document.addEventListener('change', (e) => { if (e.target.dataset.version) { setVersion(e.target.dataset.version, e.target.value); if (od.open) updateOrder(); } });
+
+/* ---------- escolher ---------- */
 const od = $('#order');
-const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 function openOrder(id) {
   od.innerHTML = `
   <form method="dialog">
-    <div class="o-photo"><img alt=""><div class="o-price glass"></div></div>
+    <div class="o-photo"><img alt=""></div>
     <div class="o-body">
-      <div class="o-head"><h3 id="o-title">${t.order}</h3><button class="btn btn-line" type="submit" value="close" formnovalidate>${t.close}</button></div>
-      <div class="two">
-        <label class="field">${t.stadium}<select name="stadium">${STADIUMS.map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
-        <label class="field">${t.qty}<input name="qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
-      </div>
-      <label class="field">${t.name}<input name="name" autocomplete="name" maxlength="80"></label>
-      <label class="field">${t.note}<input name="note" maxlength="300" placeholder="${t.notePh}"></label>
-      <label class="field">${t.message}<textarea name="msg" rows="4" readonly></textarea></label>
-      <button class="btn btn-buy" type="button" data-act="send">${viaWa ? t.sendWa : t.sendIg}</button>
-      <small role="status">${viaWa ? '' : t.igHelp}</small>
+      <div class="o-head"><h3 id="o-title">${t.choose}</h3><button class="btn btn-line" type="submit" value="close" formnovalidate>${t.close}</button></div>
+      <label class="field">${t.stadium}<select name="stadium">${STADIUMS.map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
+      <div class="o-versions"></div>
+      <label class="field o-qty">${t.qty}<input name="qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
+      <button class="btn btn-buy" type="button" data-act="add-order">${t.add}</button>
+      ${leadNote()}
     </div>
   </form>`;
   od.setAttribute('aria-labelledby', 'o-title');
-  updateOrder();
+  updateOrder(true);
   od.showModal();
 }
-function updateOrder() {
-  const f = $('form', od).elements, s = byId[f.stadium.value];
-  const qty = Math.min(99, Math.max(1, parseInt(f.qty.value, 10) || 1));
-  $('.o-photo img', od).src = photo(s.id, 'wide');
-  $('.o-price', od).textContent = money(s.id, qty);
-  f.msg.value = t.orderText({ stadium: s.name, qty, price: money(s.id, qty), name: f.name.value.trim(), note: f.note.value.trim() });
+function updateOrder(redraw) {
+  const id = $('form', od).elements.stadium.value;
+  if (redraw) $('.o-versions', od).innerHTML = versions(id, 'o-version');
+  $('.o-photo img', od).src = photo(id, pick(id) === 'led' ? 'led' : 'wide');
 }
-od.addEventListener('input', updateOrder);
-od.addEventListener('click', (e) => { if (e.target === od) od.close(); });
+od.addEventListener('change', (e) => { if (e.target.name === 'stadium') updateOrder(true); });
+od.addEventListener('submit', (e) => { if (e.submitter?.value !== 'close') e.preventDefault(); });
+od.addEventListener('click', (e) => {
+  if (e.target === od) od.close();
+  if (e.target.closest('[data-act=add-order]')) {
+    const f = $('form', od).elements, id = f.stadium.value;
+    addToCart(id, pick(id), Math.min(99, Math.max(1, parseInt(f.qty.value, 10) || 1)));
+  }
+});
+
+/* ---------- carrinho ---------- */
+const cd = $('#cart');
+let cart = [];
+try { cart = JSON.parse(store.get('cart') || '[]').filter((i) => byId[i.id] && ['plain', 'led'].includes(i.option) && i.qty >= 1 && i.qty <= 99); } catch { cart = []; }
+let buyer = { name: '', note: '' };
+const payOn = () => !!CONFIG.stripe.endpoint && cart.length > 0 && cart.every((i) => priceOf(i.id, i.option) > 0);
+const total = () => cart.reduce((n, i) => n + priceOf(i.id, i.option) * i.qty, 0);
+function countCart() {
+  const n = cart.reduce((a, i) => a + i.qty, 0), b = $('.cart-btn');
+  $('.cart-count', b).textContent = n;
+  $('.cart-count', b).hidden = !n;
+  b.setAttribute('aria-label', `${t.cart}: ${n}`);
+}
+function saveCart() { store.set('cart', JSON.stringify(cart)); countCart(); }
+function addToCart(id, option, qty = 1) {
+  const same = cart.find((i) => i.id === id && i.option === option);
+  if (same) same.qty = Math.min(99, same.qty + qty); else cart.push({ id, option, qty });
+  saveCart();
+  if (od.open) od.close();
+  openCart();
+}
+function changeQty(i, d) {
+  const item = cart[i];
+  if (!item) return;
+  item.qty = Math.min(99, item.qty + d);
+  if (d === 0 || item.qty < 1) cart.splice(i, 1);
+  saveCart();
+  drawCart();
+  ($(`[data-act=qty][data-i="${i}"][data-d="${d}"]`, cd) || $('[data-act=cart-close]', cd)).focus();
+}
+const orderMessage = () => t.orderText({ lines: cart.map((i) => `${i.qty}x ${byId[i.id].name}, ${t[i.option].toLowerCase().replace('led', 'LED')}: ${fmt(priceOf(i.id, i.option) * i.qty)}`), total: fmt(total()), name: buyer.name.trim(), note: buyer.note.trim() });
+function drawCart(notice = '') {
+  const send = `<button class="btn ${payOn() ? 'btn-line' : 'btn-buy'}" type="button" data-act="send">${viaWa ? t.sendWa : t.sendIg}</button>`;
+  cd.innerHTML = `
+  <div class="c-head"><h3 id="c-title">${t.cart}</h3><button class="btn btn-line" type="button" data-act="cart-close">${t.close}</button></div>
+  ${notice ? `<p class="c-notice" role="status">${notice}</p>` : ''}
+  ${!cart.length ? (notice ? '' : `<p class="c-empty">${t.empty}</p>`) + `<button class="btn btn-buy" type="button" data-act="cart-browse">${t.emptyGo}</button>` : `
+  <ul class="c-list">${cart.map((i, k) => `
+    <li><img src="${photo(i.id, i.option === 'led' ? 'led' : 'wide', true)}" alt="" width="104" height="69">
+      <div><strong>${byId[i.id].name}</strong><span>${t[i.option]}</span></div>
+      <b>${fmt(priceOf(i.id, i.option) * i.qty)}</b>
+      <div class="c-qty" role="group" aria-label="${t.qty}: ${byId[i.id].name}, ${t[i.option]}">
+        <button type="button" data-act="qty" data-i="${k}" data-d="-1" aria-label="${t.less}">−</button><output>${i.qty}</output><button type="button" data-act="qty" data-i="${k}" data-d="1" aria-label="${t.more}">+</button>
+      </div>
+      <button class="c-remove" type="button" data-act="qty" data-i="${k}" data-d="0" aria-label="${t.remove}: ${byId[i.id].name}, ${t[i.option]}">${t.remove}</button></li>`).join('')}</ul>
+  <div class="c-total"><span>${t.total}</span><b>${fmt(total())}</b></div>
+  <div class="c-lead">${leadNote()}</div>
+  <label class="field">${t.name}<input name="name" autocomplete="name" maxlength="80" value="${esc(buyer.name)}"></label>
+  <label class="field">${t.note}<input name="note" maxlength="300" placeholder="${t.notePh}" value="${esc(buyer.note)}"></label>
+  ${payOn() ? `<button class="btn btn-buy" type="button" data-act="pay">${t.pay}</button>` : ''}
+  ${send}
+  <small role="status">${viaWa ? '' : t.igHelp}</small>
+  <details><summary>${t.message}</summary><textarea class="c-msg" rows="6" readonly aria-label="${t.message}"></textarea></details>`}`;
+  cd.setAttribute('aria-labelledby', 'c-title');
+  if (cart.length) $('.c-msg', cd).value = orderMessage();
+}
+function openCart(notice) { drawCart(notice); if (!cd.open) cd.showModal(); }
+cd.addEventListener('input', (e) => { if (e.target.name in buyer) { buyer[e.target.name] = e.target.value; $('.c-msg', cd).value = orderMessage(); } });
+cd.addEventListener('click', (e) => {
+  if (e.target === cd) cd.close();
+  if (e.target.closest('[data-act=cart-browse]')) { cd.close(); if (exploring) closeViewer(); $('#baixada').scrollIntoView({ behavior: 'instant' }); }
+});
 function send() {
-  const area = $('form', od).elements.msg, status = $('small', od);
-  if (viaWa) { open(`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(area.value)}`, '_blank', 'noopener'); return; }
+  const text = orderMessage(), status = $('small', cd);
+  if (viaWa) { open(`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); return; }
   const ok = () => { status.textContent = t.copied; };
-  const bad = () => { status.textContent = t.copyFail; area.focus(); area.select(); };
+  const bad = () => { status.textContent = t.copyFail; $('details', cd).open = true; $('.c-msg', cd).select(); };
   // copia antes de abrir a outra aba, senão o navegador perde o foco e recusa
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(area.value).then(ok, bad); else bad();
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, bad); else bad();
   open(igUrl, '_blank', 'noopener');
+}
+// O endereço do Stripe vem do servidor em stripe/worker.js
+async function pay(btn) {
+  btn.disabled = true; btn.textContent = t.paying;
+  try {
+    const res = await fetch(CONFIG.stripe.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, items: cart, ...buyer }) });
+    const { url } = await res.json();
+    if (!res.ok || !url?.startsWith('https://')) throw new Error('checkout');
+    location.href = url;
+  } catch {
+    btn.disabled = false; btn.textContent = t.pay;
+    $('small', cd).textContent = t.payFail;
+  }
 }
 
 /* ---------- cliques ---------- */
@@ -342,10 +451,16 @@ document.addEventListener('click', (e) => {
     case 'v-close': closeViewer(); break;
     case 'v-layer': stage.setLayer(b.dataset.l, toggle()); break;
     case 'v-spin': stage.setSpin(toggle()); break;
-    case 'v-night': { const on = toggle(); document.body.classList.toggle('night', on); stage.setNight(on); break; }
+    case 'light': setLit(!lit); break;
+    case 'add': addToCart(id, pick(id)); break;
+    case 'cart': openCart(); break;
+    case 'cart-close': cd.close(); break;
+    case 'qty': changeQty(+b.dataset.i, +b.dataset.d); break;
+    case 'pay': pay(b); break;
     case 'v-view': {
       const s = byId[current];
-      const v = { all: s.cam, top: { a: [0, 88], d: 62, t: [0, 0, 1] }, pitch: s.pitch }[b.dataset.v];
+      const v = { all: s.cam, top: { a: [0, 88], d: 62, t: [0, 0, 1] }, pitch: s.pitch, stand: s.stand }[b.dataset.v];
+      if (b.dataset.v === 'stand') setLit(true);
       stage.setView(v, frame());
       break;
     }
@@ -354,9 +469,15 @@ document.addEventListener('click', (e) => {
 
 /* ---------- início ---------- */
 renderPage();
+{ // volta do Stripe
+  const back = new URLSearchParams(location.search).get('pedido');
+  if (back) history.replaceState(null, '', location.pathname + location.hash);
+  if (back === 'ok') { cart = []; saveCart(); openCart(t.paid); }
+  if (back === 'cancelado') openCart(t.canceled);
+}
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js?v=2');
+  const { createStage } = await import('./stage.js?v=3');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },
@@ -367,6 +488,7 @@ try {
   new MutationObserver(bind).observe($('#main'), { childList: true });
   section = null;
   onScroll();
+  stage.setNight(lit);
   window.__stage = stage;
 } catch (e) {
   console.warn('3D indisponível', e);
