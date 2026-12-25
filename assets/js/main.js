@@ -21,7 +21,14 @@ const choice = {};        // versão escolhida em cada estádio
 const OPTIONS = ['plain', 'led', 'key'];
 const SHOT = { plain: 'wide', led: 'led', key: 'key' }; // foto que representa cada versão
 const HOME = { bg: '#071634', glow: '#0f2c5e', night: '#071634', ink: '#ffffff', dark: true };
-let heroLit = false;
+const HOME_DAY = { bg: '#a2c3e1', glow: '#a4c4e1', night: '#071634', ink: '#0b2350', dark: false };
+let heroLit = false; // página inicial: dia, ou noite com os refletores acesos
+function setHeroLight(on) {
+  heroLit = on;
+  $('.hero').classList.toggle('lit', on);
+  $('[data-act=hero-light]').setAttribute('aria-pressed', on);
+  if (document.body.classList.contains('at-home')) paint('');
+}
 
 const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
@@ -101,7 +108,7 @@ function home() {
       <div class="way-text"><h3>${t[o]}</h3><p>${t.ways[o]}</p>${lowest(o) ? `<span>${t.from} ${fmt(lowest(o))}</span>` : ''}</div></article>`;
   return `
   <section class="hero ${heroLit ? 'lit' : ''}" id="inicio" data-view="home" data-id="">
-    <div class="hero-art" aria-hidden="true">${['off', 'on'].map((k) => `<picture class="art-${k}"><source media="(max-width: 720px)" srcset="assets/photos/home-tall-${k}.webp?v=4"><img src="assets/photos/home-wide-${k}.webp?v=4" alt="" ${k === 'off' ? 'fetchpriority="high"' : ''}></picture>`).join('')}</div>
+    <div class="hero-art" aria-hidden="true">${['off', 'on'].map((k) => `<picture class="art-${k}"><source media="(max-width: 720px)" srcset="assets/photos/home-tall-${k}.webp?v=5"><img src="assets/photos/home-wide-${k}.webp?v=5" alt="" ${k === 'off' ? 'fetchpriority="high"' : ''}></picture>`).join('')}</div>
     <h1>${t.heroTitle}</h1>
     <div class="hero-foot">
       <p>${t.heroText}</p>
@@ -165,7 +172,7 @@ function fitNames() {
 
 /* ---------- rolagem dirige o palco ---------- */
 function paint(id) {
-  const s = byId[id] || HOME, st = document.body.style;
+  const s = byId[id] || (heroLit ? HOME : HOME_DAY), st = document.body.style;
   st.setProperty('--night', s.night); st.setProperty('--bg', s.bg); st.setProperty('--glow', s.glow); st.setProperty('--ink', s.ink);
   if (s.dark) document.body.dataset.dark = id || 'home'; else delete document.body.dataset.dark;
   document.body.classList.toggle('at-home', !id);
@@ -493,7 +500,7 @@ document.addEventListener('click', (e) => {
     case 'v-close': closeViewer(); break;
     case 'v-layer': stage.setLayer(b.dataset.l, toggle()); break;
     case 'v-spin': stage.setSpin(toggle()); break;
-    case 'hero-light': heroLit = toggle(); $('.hero').classList.toggle('lit', heroLit); break;
+    case 'hero-light': setHeroLight(!heroLit); break;
     case 'light': setLit(!lit); break;
     case 'add': addToCart(id, pick(id)); break;
     case 'cart': openCart(); break;
@@ -515,7 +522,9 @@ renderPage();
 // os refletores da abertura se acendem quando a foto termina de carregar
 {
   const on = $('.art-on img');
-  const light = () => setTimeout(() => { if (!heroLit) { heroLit = true; $('.hero').classList.add('lit'); $('[data-act=hero-light]').setAttribute('aria-pressed', 'true'); } }, reducedMotion ? 0 : 900);
+  let touched = false;
+  $('#main').addEventListener('click', (e) => { if (e.target.closest('[data-act=hero-light]')) touched = true; }, true);
+  const light = () => setTimeout(() => { if (!touched && !heroLit) setHeroLight(true); }, reducedMotion ? 0 : 1800);
   on.complete ? light() : on.addEventListener('load', light, { once: true });
 }
 { // volta do Stripe
