@@ -6,16 +6,20 @@ export const CONFIG = {
   whatsapp: '',
   instagram: 'yamacreativity',
 
-  // plain = sem LED. led = com LED, stand com USB e botão liga/desliga.
-  // Valores em euros. Ex.: arena: { plain: 90, led: 120 }
+  // plain = sem LED. led = com LED, stand com USB e botão liga/desliga. key = chaveiro.
+  // Valores em euros. Ex.: arena: { plain: 90, led: 120, key: 10 }
   currency: 'EUR',
   prices: {
-    baixada: { plain: 0, led: 0 },
-    olimpico: { plain: 0, led: 0 },
-    arena: { plain: 0, led: 0 },
-    croke: { plain: 0, led: 0 },
-    tallaght: { plain: 0, led: 0 },
-    aviva: { plain: 0, led: 0 },
+    baixada: { plain: 0, led: 0, key: 0 },
+    olimpico: { plain: 0, led: 0, key: 0 },
+    arena: { plain: 0, led: 0, key: 0 },
+    beirario: { plain: 0, led: 0, key: 0 },
+    morumbi: { plain: 0, led: 0, key: 0 },
+    maracana: { plain: 0, led: 0, key: 0 },
+    croke: { plain: 0, led: 0, key: 0 },
+    dalymount: { plain: 0, led: 0, key: 0 },
+    tallaght: { plain: 0, led: 0, key: 0 },
+    aviva: { plain: 0, led: 0, key: 0 },
   },
 
   // Dias para imprimir, do mínimo ao máximo.

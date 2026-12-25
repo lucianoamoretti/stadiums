@@ -3,7 +3,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, PlaneGeometry, ShadowMaterial,
   DirectionalLight, HemisphereLight, SpotLight, Vector3, Box3, PMREMGenerator, NeutralToneMapping,
   PCFShadowMap, Sprite, SpriteMaterial, CanvasTexture, AdditiveBlending, GLTFLoader, MeshoptDecoder, RoomEnvironment,
-} from '../vendor/three.bundle.min.js?v=3';
+} from '../vendor/three.bundle.min.js?v=4';
 
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -61,12 +61,14 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   const models = new Map();
   function load(id) {
     if (models.has(id)) return models.get(id).ready;
-    const st = stadiums.find((s) => s.id === id);
+    const base = stadiums.find((s) => s.id === id.replace(/-key$/, ''));
+    const isKey = id.endsWith('-key');
+    const st = isKey ? { id, lift: { key: 0 }, led: { n: 0, layer: 'key' } } : base;
     const m = { id, st, root: new Group(), layers: {}, loaded: false, y: -TRAVEL, settle: 0 };
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=3`).then((gltf) => {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=4`).then((gltf) => {
       for (const name of Object.keys(st.lift)) {
         const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
@@ -74,7 +76,20 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
         m.layers[name] = holder;
         m.root.add(holder);
       }
-      m.stand = gltf.scene.getObjectByName('stand');
+      if (isKey) {
+        // chaveiro em pé, com a argola para cima e o desenho de frente
+        const [hx, hy] = base.keyHole;
+        const spinIt = new Group();
+        spinIt.rotation.y = Math.atan2(hx, hy);
+        spinIt.add(m.layers.key);
+        const upright = new Group();
+        upright.rotation.x = Math.PI / 2;
+        upright.scale.setScalar(3.3);
+        upright.position.y = 10.6;
+        upright.add(spinIt);
+        m.root.add(upright);
+      }
+      m.stand = gltf.scene.getObjectByName('stand') || new Group();
       m.root.add(m.stand);
       m.leds = [];
       for (let i = 0; i < st.led.n; i++) {
@@ -147,12 +162,11 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   function show(id, dir = 1) {
     if (active === id) return;
     direction = dir;
-    const first = active === null;
     active = id;
     const start = () => {
       const m = models.get(id);
       if (!m || active !== id) return;
-      if (Math.abs(m.y) > TRAVEL * 0.9 || !m.root.visible) m.y = first ? 0 : -direction * TRAVEL;
+      if (Math.abs(m.y) > TRAVEL * 0.9 || !m.root.visible) m.y = -direction * TRAVEL;
       m.settle = reducedMotion ? 1 : Math.min(m.settle, 0);
       if (reducedMotion) m.y = 0;
       onState?.({ loading: false });
@@ -162,6 +176,9 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     load(id).then(start).catch(() => onState?.({ loading: false, failed: true }));
     wake();
   }
+
+  // a página inicial não usa o palco: o modelo sai de cena
+  function hide(dir = 1) { direction = dir; active = null; onState?.({ loading: false }); wake(); }
 
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
@@ -206,7 +223,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
         if (Math.abs(target - m.y) < TRAVEL * 0.08) { m.root.visible = false; m.settle = 0; }
       }
       if (!m.root.visible && !wasVisible) continue;
-      m.root.position.y = m.y + STAND * night;
+      m.root.position.y = m.y + (m.leds.length ? STAND * night : 0);
       m.stand.visible = night > 0.02;
       if (m.lampMaterial) m.lampMaterial.emissiveIntensity = 7 * night;
       m.leds.forEach((l) => { l.lamp.visible = night > 0.02; l.glow.visible = night > 0.05; l.glow.material.opacity = night; });
@@ -244,7 +261,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     const f = fit();
     // com os andares abertos a câmera recua e sobe junto
     const m = active && models.get(active);
-    const lift = m ? m.st.lift.roof * explode : 0;
+    const lift = m ? Math.max(...Object.values(m.st.lift)) * explode : 0;
     const d = (cam.d + lift * 2.9) * f;
     const az = cam.az * RAD, el = cam.el * RAD;
     target.set(cam.x, cam.y + STAND * night * 0.6 + lift * 0.45, cam.z);
@@ -312,7 +329,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   }
 
   return {
-    load, show, setView, bindDrag, wake,
+    load, show, hide, setView, bindDrag, wake,
     setExplode(v) { explodeGoal = v; wake(); },
     setNight(v) { nightGoal = v ? 1 : 0; wake(); },
     setSpin(v) { spin = v; lastDrag = -1e9; wake(); },

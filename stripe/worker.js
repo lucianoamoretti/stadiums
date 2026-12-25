@@ -7,6 +7,7 @@ import { STADIUMS } from '../assets/js/data.js';
 const OPTIONS = {
   plain: { pt: 'Sem LED', en: 'Without LED' },
   led: { pt: 'Com LED, stand com USB e botão', en: 'With LED, stand with USB and switch' },
+  key: { pt: 'Chaveiro', en: 'Keychain' },
 };
 
 export function buildSession(body, siteUrl) {
@@ -32,7 +33,7 @@ export function buildSession(body, siteUrl) {
     p.set(`${k}[price_data][currency]`, CONFIG.currency.toLowerCase());
     p.set(`${k}[price_data][unit_amount]`, String(cents));
     p.set(`${k}[price_data][product_data][name]`, `${stadium.name}: ${option[lang]}`);
-    p.set(`${k}[price_data][product_data][images][0]`, `${siteUrl}assets/photos/${stadium.id}-${item.option === 'led' ? 'led' : 'wide'}.webp`);
+    p.set(`${k}[price_data][product_data][images][0]`, `${siteUrl}assets/photos/${stadium.id}-${{ plain: 'wide', led: 'led', key: 'key' }[item.option]}.webp`);
   });
   const [a, b] = CONFIG.leadDays;
   p.set('custom_text[submit][message]', lang === 'pt' ? `Feito sob encomenda: ${a} a ${b} dias para imprimir, mais a entrega.` : `Made to order: ${a} to ${b} days to print, plus delivery.`);

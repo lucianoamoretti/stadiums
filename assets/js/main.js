@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=3';
-import { STADIUMS, UI } from './data.js?v=3';
-import { initGlass } from './glass.js?v=3';
+import { CONFIG } from './config.js?v=4';
+import { STADIUMS, UI } from './data.js?v=4';
+import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,13 +17,17 @@ let stage = null;
 let exploring = false;
 const opened = new Set(); // estádios que a pessoa deixou desmontados
 let lit = false;          // refletores acesos: mostra a versão com LED e o stand
-const choice = {};        // versão escolhida em cada estádio: 'plain' ou 'led'
+const choice = {};        // versão escolhida em cada estádio
+const OPTIONS = ['plain', 'led', 'key'];
+const SHOT = { plain: 'wide', led: 'led', key: 'key' }; // foto que representa cada versão
+const HOME = { bg: '#071634', glow: '#0f2c5e', night: '#071634', ink: '#ffffff', dark: true };
+let heroLit = false;
 
 const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
 const pick = (id) => choice[id] || 'plain';
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
-const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp${name === 'exp' ? '?v=2' : ''}`;
+const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=4`;
 const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
@@ -35,10 +39,10 @@ const icon = {
 /* ---------- conteúdo ---------- */
 const leadNote = () => `<p class="lead">${t.lead(...CONFIG.leadDays)} <a href="${askUrl()}" target="_blank" rel="noopener">${t.ask}</a></p>`;
 const askUrl = () => (viaWa ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t.askText)}` : igUrl);
-const versions = (id, group) => `<fieldset class="versions"><legend>${t.option}</legend>${['plain', 'led'].map((o) => `
+const versions = (id, group) => `<fieldset class="versions"><legend>${t.option}</legend>${OPTIONS.map((o) => `
   <label><input type="radio" name="${group}" value="${o}" data-version="${id}" ${pick(id) === o ? 'checked' : ''}>
     <span class="v-name">${t[o]}</span><span class="v-price">${fmt(priceOf(id, o))}</span>
-    <span class="v-text">${o === 'led' ? t.ledText(byId[id].led.n) : t.plainText}</span></label>`).join('')}</fieldset>`;
+    <span class="v-text">${{ plain: t.plainText, led: t.ledText(byId[id].led.n), key: t.keyText }[o]}</span></label>`).join('')}</fieldset>`;
 
 function chapter(s) {
   const c = s[lang];
@@ -90,25 +94,49 @@ function chapter(s) {
   </section>`;
 }
 
+const lowest = (opt) => Math.min(...STADIUMS.map((s) => priceOf(s.id, opt)));
+function home() {
+  const way = (o, img) => `
+    <article class="way way-${o}"><img src="${img}" loading="lazy" decoding="async" alt="">
+      <div class="way-text"><h3>${t[o]}</h3><p>${t.ways[o]}</p>${lowest(o) ? `<span>${t.from} ${fmt(lowest(o))}</span>` : ''}</div></article>`;
+  return `
+  <section class="hero ${heroLit ? 'lit' : ''}" id="inicio" data-view="home" data-id="">
+    <div class="hero-art" aria-hidden="true">${['off', 'on'].map((k) => `<picture class="art-${k}"><source media="(max-width: 720px)" srcset="assets/photos/home-tall-${k}.webp?v=4"><img src="assets/photos/home-wide-${k}.webp?v=4" alt="" ${k === 'off' ? 'fetchpriority="high"' : ''}></picture>`).join('')}</div>
+    <h1>${t.heroTitle}</h1>
+    <div class="hero-foot">
+      <p>${t.heroText}</p>
+      <div><a class="btn btn-buy" href="#estadios">${t.heroGo}</a><button class="btn glass" type="button" data-act="hero-light" aria-pressed="${heroLit}"><span>${t.lights}</span></button></div>
+    </div>
+  </section>
+  <section class="ways" data-view="home" data-id="">
+    <h2>${t.waysTitle}</h2>
+    <div class="ways-grid">
+      ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=4')}
+    </div>
+  </section>
+  <section class="all" id="estadios" data-view="home" data-id="">
+    <h2>${t.allTitle}</h2><p>${t.allText}</p>
+    <div class="all-grid">${STADIUMS.map((s) => `
+      <a href="#${s.id}" data-go="${s.id}"><img src="${photo(s.id, 'wide', true)}" width="760" height="507" loading="lazy" decoding="async" alt=""><img class="lit" src="${photo(s.id, 'led', true)}" width="760" height="507" loading="lazy" decoding="async" alt="">
+        <strong>${s.name}</strong><span>${s[lang].city}</span></a>`).join('')}
+      <a class="next" href="${askUrl()}" target="_blank" rel="noopener"><strong>${t.nextTitle}</strong><span>${t.nextText}</span></a>
+    </div>
+  </section>`;
+}
+
 function renderPage() {
   t = UI[lang];
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
   $$('.lang button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   $('#main').innerHTML = `
-  <section class="hero" id="inicio" data-view="hero" data-id="arena" style="--still:url(../photos/arena-wide.webp)">
-    <h1>${t.heroTitle.replace(', ', ',<br>')}</h1>
-    <div class="hero-foot">
-      <p>${t.heroText}</p>
-      <div><a class="btn btn-buy" href="#baixada">${t.heroGo}</a><button class="btn glass hero-3d" type="button" data-act="explore" data-id="arena">${t.explore}</button></div>
-    </div>
-  </section>
+  ${home()}
   ${STADIUMS.map(chapter).join('')}
   <footer class="end">
     <div><h2>${t.footTitle}</h2><div class="end-row"><p>${t.footText}</p><a class="btn btn-buy" href="${igUrl}" target="_blank" rel="noopener">${t.footCta}</a></div></div>
     <small>${t.legal}</small>
   </footer>`;
   $('#dock').setAttribute('aria-label', t.jump);
-  $('#dock').innerHTML = STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp" width="112" height="75" alt="${s.name}"></a>`).join('')
+  $('#dock').innerHTML = `<div class="dock-row">${STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=4" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
     + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
   $('.cart-btn .cart-label').textContent = t.cart;
   countCart();
@@ -137,12 +165,15 @@ function fitNames() {
 
 /* ---------- rolagem dirige o palco ---------- */
 function paint(id) {
-  const s = byId[id], st = document.body.style;
+  const s = byId[id] || HOME, st = document.body.style;
   st.setProperty('--night', s.night); st.setProperty('--bg', s.bg); st.setProperty('--glow', s.glow); st.setProperty('--ink', s.ink);
-  document.body.toggleAttribute('data-dark', s.dark);
-  if (s.dark) document.body.dataset.dark = id;
+  if (s.dark) document.body.dataset.dark = id || 'home'; else delete document.body.dataset.dark;
+  document.body.classList.toggle('at-home', !id);
   $('meta[name=theme-color]').content = s.bg;
   $$('[data-dock]').forEach((a) => (a.dataset.dock === id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  // com muitos estádios a doca rola: mantém o atual à vista
+  const now = $('[data-dock][aria-current]'), row = $('.dock-row');
+  if (now) row.scrollTo({ left: now.offsetLeft - (row.clientWidth - now.offsetWidth) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
 }
 
 let sections = [];
@@ -155,6 +186,16 @@ function onScroll() {
   const { view, id } = best.dataset;
   const s = byId[id];
   const changed = best !== section;
+  if (!s) { // página inicial
+    if (changed) {
+      section = best;
+      paint('');
+      stage?.hide(-1);
+      stage?.setCalm(true);
+      stage?.load(STADIUMS[0].id).catch(() => {});
+    }
+    return;
+  }
   if (changed) {
     const dir = section && best.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     section = best;
@@ -162,17 +203,18 @@ function onScroll() {
     paint(id);
     const wide = innerWidth > 1000;
     if (stage) {
-      stage.show(id, dir);
+      stage.show(view === 'buy' && pick(id) === 'key' ? `${id}-key` : id, dir);
       const i = STADIUMS.indexOf(s);
-      if (view === 'hero') stage.setView(s.cam, wide ? { ox: 0.15, oy: 0.1, zoom: 1.16 } : { oy: 0.05 });
-      else if (view === 'show') stage.setView(s.cam, wide ? { ox: 0.1, oy: 0.07 } : { oy: -0.1 });
+      if (view === 'show') stage.setView(s.cam, wide ? { ox: 0.1, oy: 0.07 } : { oy: -0.1 });
       else if (view === 'story') stage.setView(s.story, wide ? { ox: i % 2 ? 0.23 : -0.23, zoom: 1.28 } : { oy: -0.24, zoom: 1.1 });
       else stage.setView(s.cam, { keepDrift: true, oy: 0.05 });
       stage.setCalm(view === 'gallery');
-      if (view === 'buy') stage.setView(lit ? s.stand : s.cam, { oy: -0.12, zoom: 1.1 });
+      if (view === 'buy') {
+        if (pick(id) === 'key') stage.setView({ a: [20, 7], d: 84, t: [0, 0, 12] }, { oy: -0.16 });
+        else stage.setView(lit ? s.stand : s.cam, { oy: -0.12, zoom: 1.1 });
+      }
       const next = STADIUMS[i + 1];
-      if (view !== 'hero' && next) stage.load(next.id).catch(() => {});
-      if (view === 'hero') stage.load('baixada').catch(() => {});
+      if (next) stage.load(next.id).catch(() => {});
     }
   }
   if (stage) {
@@ -195,7 +237,7 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { fit
 let returnFocus = null;
 const frame = () => (innerWidth > 720 ? { ox: 0.07 } : { oy: -0.14 }); // deixa espaço para os controles
 function openViewer(id) {
-  if (!stage) return;
+  if (!stage || !byId[id]) return;
   returnFocus = document.activeElement;
   exploring = true;
   current = id;
@@ -311,7 +353,7 @@ function openOrder(id) {
 function updateOrder(redraw) {
   const id = $('form', od).elements.stadium.value;
   if (redraw) $('.o-versions', od).innerHTML = versions(id, 'o-version');
-  $('.o-photo img', od).src = photo(id, pick(id) === 'led' ? 'led' : 'wide');
+  $('.o-photo img', od).src = photo(id, SHOT[pick(id)]);
 }
 od.addEventListener('change', (e) => { if (e.target.name === 'stadium') updateOrder(true); });
 od.addEventListener('submit', (e) => { if (e.submitter?.value !== 'close') e.preventDefault(); });
@@ -326,7 +368,7 @@ od.addEventListener('click', (e) => {
 /* ---------- carrinho ---------- */
 const cd = $('#cart');
 let cart = [];
-try { cart = JSON.parse(store.get('cart') || '[]').filter((i) => byId[i.id] && ['plain', 'led'].includes(i.option) && i.qty >= 1 && i.qty <= 99); } catch { cart = []; }
+try { cart = JSON.parse(store.get('cart') || '[]').filter((i) => byId[i.id] && OPTIONS.includes(i.option) && i.qty >= 1 && i.qty <= 99); } catch { cart = []; }
 let buyer = { name: '', note: '' };
 const payOn = () => !!CONFIG.stripe.endpoint && cart.length > 0 && cart.every((i) => priceOf(i.id, i.option) > 0);
 const total = () => cart.reduce((n, i) => n + priceOf(i.id, i.option) * i.qty, 0);
@@ -361,7 +403,7 @@ function drawCart(notice = '') {
   ${notice ? `<p class="c-notice" role="status">${notice}</p>` : ''}
   ${!cart.length ? (notice ? '' : `<p class="c-empty">${t.empty}</p>`) + `<button class="btn btn-buy" type="button" data-act="cart-browse">${t.emptyGo}</button>` : `
   <ul class="c-list">${cart.map((i, k) => `
-    <li><img src="${photo(i.id, i.option === 'led' ? 'led' : 'wide', true)}" alt="" width="104" height="69">
+    <li><img src="${photo(i.id, SHOT[i.option], true)}" alt="" width="104" height="69">
       <div><strong>${byId[i.id].name}</strong><span>${t[i.option]}</span></div>
       <b>${fmt(priceOf(i.id, i.option) * i.qty)}</b>
       <div class="c-qty" role="group" aria-label="${t.qty}: ${byId[i.id].name}, ${t[i.option]}">
@@ -383,7 +425,7 @@ function openCart(notice) { drawCart(notice); if (!cd.open) cd.showModal(); }
 cd.addEventListener('input', (e) => { if (e.target.name in buyer) { buyer[e.target.name] = e.target.value; $('.c-msg', cd).value = orderMessage(); } });
 cd.addEventListener('click', (e) => {
   if (e.target === cd) cd.close();
-  if (e.target.closest('[data-act=cart-browse]')) { cd.close(); if (exploring) closeViewer(); $('#baixada').scrollIntoView({ behavior: 'instant' }); }
+  if (e.target.closest('[data-act=cart-browse]')) { cd.close(); if (exploring) closeViewer(); $('#estadios').scrollIntoView({ behavior: 'instant' }); }
 });
 function send() {
   const text = orderMessage(), status = $('small', cd);
@@ -411,10 +453,10 @@ async function pay(btn) {
 /* ---------- cliques ---------- */
 document.addEventListener('click', (e) => {
   // pela doca o salto é direto: quem viaja é o modelo, não a página
-  const link = e.target.closest('[data-dock]');
+  const link = e.target.closest('[data-go]');
   if (link) {
     e.preventDefault();
-    const top = scrollY + $(`#${link.dataset.dock}`).getBoundingClientRect().top;
+    const top = scrollY + $(`#${link.dataset.go}`).getBoundingClientRect().top;
     scrollTo({ top, behavior: 'instant' });
     history.replaceState(null, '', link.hash);
     onScroll();
@@ -424,10 +466,10 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.lang) {
     if (b.dataset.lang === lang) return;
-    const anchor = section?.dataset.id, view = section?.dataset.view, off = section?.getBoundingClientRect().top;
+    const at = $$('[data-view]').indexOf(section), off = section?.getBoundingClientRect().top;
     lang = b.dataset.lang; store.set('lang', lang);
     renderPage();
-    const el = $(`[data-view="${view}"][data-id="${anchor}"]`);
+    const el = $$('[data-view]')[at];
     if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - off, behavior: 'instant' });
     return;
   }
@@ -451,6 +493,7 @@ document.addEventListener('click', (e) => {
     case 'v-close': closeViewer(); break;
     case 'v-layer': stage.setLayer(b.dataset.l, toggle()); break;
     case 'v-spin': stage.setSpin(toggle()); break;
+    case 'hero-light': heroLit = toggle(); $('.hero').classList.toggle('lit', heroLit); break;
     case 'light': setLit(!lit); break;
     case 'add': addToCart(id, pick(id)); break;
     case 'cart': openCart(); break;
@@ -469,6 +512,12 @@ document.addEventListener('click', (e) => {
 
 /* ---------- início ---------- */
 renderPage();
+// os refletores da abertura se acendem quando a foto termina de carregar
+{
+  const on = $('.art-on img');
+  const light = () => setTimeout(() => { if (!heroLit) { heroLit = true; $('.hero').classList.add('lit'); $('[data-act=hero-light]').setAttribute('aria-pressed', 'true'); } }, reducedMotion ? 0 : 900);
+  on.complete ? light() : on.addEventListener('load', light, { once: true });
+}
 { // volta do Stripe
   const back = new URLSearchParams(location.search).get('pedido');
   if (back) history.replaceState(null, '', location.pathname + location.hash);
@@ -477,7 +526,7 @@ renderPage();
 }
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js?v=3');
+  const { createStage } = await import('./stage.js?v=4');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },
