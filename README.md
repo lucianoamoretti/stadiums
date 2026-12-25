@@ -32,7 +32,7 @@ Tudo fica em `assets/js/config.js`.
 
 A lista da página inicial, a barra de baixo, o carrinho e os capítulos saem todos de `data.js`. Para incluir mais um:
 
-1. `assets/models/<id>.glb` (estádio) e `<id>-key.glb` (chaveiro).
+1. `assets/models/<id>.glb`.
 2. Fotos em `assets/photos/`: uma por item da lista `photos`, nos dois tamanhos, mais `<id>-thumb.webp` (240 × 160).
 3. Um bloco novo em `STADIUMS`, no `data.js`, copiando o de um estádio parecido.
 4. Uma linha em `prices`, no `config.js`.

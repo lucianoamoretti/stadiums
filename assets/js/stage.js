@@ -61,9 +61,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   const models = new Map();
   function load(id) {
     if (models.has(id)) return models.get(id).ready;
-    const base = stadiums.find((s) => s.id === id.replace(/-key$/, ''));
-    const isKey = id.endsWith('-key');
-    const st = isKey ? { id, lift: { key: 0 }, led: { n: 0, layer: 'key' } } : base;
+    const st = stadiums.find((s) => s.id === id);
     const m = { id, st, root: new Group(), layers: {}, loaded: false, y: -TRAVEL, settle: 0 };
     m.root.visible = false;
     scene.add(m.root);
@@ -76,20 +74,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
         m.layers[name] = holder;
         m.root.add(holder);
       }
-      if (isKey) {
-        // chaveiro em pé, com a argola para cima e o desenho de frente
-        const [hx, hy] = base.keyHole;
-        const spinIt = new Group();
-        spinIt.rotation.y = Math.atan2(hx, hy);
-        spinIt.add(m.layers.key);
-        const upright = new Group();
-        upright.rotation.x = Math.PI / 2;
-        upright.scale.setScalar(3.3);
-        upright.position.y = 10.6;
-        upright.add(spinIt);
-        m.root.add(upright);
-      }
-      m.stand = gltf.scene.getObjectByName('stand') || new Group();
+      m.stand = gltf.scene.getObjectByName('stand');
       m.root.add(m.stand);
       m.leds = [];
       for (let i = 0; i < st.led.n; i++) {
@@ -195,11 +180,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     let moving = false;
     const k = 1 - Math.exp(-dt * (exploring ? 7 : 3.6));
     const now = performance.now();
-    if (spin && !calm && now - lastDrag > 2500) {
-      if (active?.endsWith('-key')) drift += (Math.sin(now / 1400) * 32 - drift) * (1 - Math.exp(-dt * 2)); // o chaveiro balança de frente
-      else drift += dt * (exploring ? 9 : 5);
-      moving = true;
-    }
+    if (spin && !calm && now - lastDrag > 2500) { drift += dt * (exploring ? 9 : 5); moving = true; }
     for (const p of ['el', 'd', 'x', 'y', 'z', 'ox', 'oy']) {
       const diff = goal[p] - cam[p];
       cam[p] += diff * k;
@@ -227,7 +208,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
         if (Math.abs(target - m.y) < TRAVEL * 0.08) { m.root.visible = false; m.settle = 0; }
       }
       if (!m.root.visible && !wasVisible) continue;
-      m.root.position.y = m.y + (m.leds.length ? STAND * night : 0);
+      m.root.position.y = m.y + STAND * night;
       m.stand.visible = night > 0.02;
       if (m.lampMaterial) m.lampMaterial.emissiveIntensity = 7 * night;
       m.leds.forEach((l) => { l.lamp.visible = night > 0.02; l.glow.visible = night > 0.05; l.glow.material.opacity = night; });

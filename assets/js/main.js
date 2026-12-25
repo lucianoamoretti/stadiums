@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js?v=4';
-import { STADIUMS, UI } from './data.js?v=4';
+import { STADIUMS, UI } from './data.js?v=5';
 import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -20,6 +20,7 @@ let lit = false;          // refletores acesos: mostra a versão com LED e o sta
 const choice = {};        // versão escolhida em cada estádio
 const OPTIONS = ['plain', 'led', 'key'];
 const SHOT = { plain: 'wide', led: 'led', key: 'key' }; // foto que representa cada versão
+const VIEWS = { plain: ['wide', 'top', 'exp'], led: ['led', 'stand', 'led2'], key: ['key', 'key2'] }; // fotos que mostram cada versão na compra
 const HOME = { bg: '#071634', glow: '#0f2c5e', night: '#071634', ink: '#ffffff', dark: true };
 const HOME_DAY = { bg: '#a2c3e1', glow: '#a4c4e1', night: '#071634', ink: '#0b2350', dark: false };
 let heroLit = false; // página inicial: dia, ou noite com os refletores acesos
@@ -34,7 +35,7 @@ const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { st
 const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
 const pick = (id) => choice[id] || 'plain';
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
-const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=4`;
+const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=5`;
 const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
@@ -50,6 +51,39 @@ const versions = (id, group) => `<fieldset class="versions"><legend>${t.option}<
   <label><input type="radio" name="${group}" value="${o}" data-version="${id}" ${pick(id) === o ? 'checked' : ''}>
     <span class="v-name">${t[o]}</span><span class="v-price">${fmt(priceOf(id, o))}</span>
     <span class="v-text">${{ plain: t.plainText, led: t.ledText(byId[id].led.n), key: t.keyText }[o]}</span></label>`).join('')}</fieldset>`;
+
+// foto da versão escolhida, dentro do painel de compra
+const caption = (id, name) => byId[id].photos.find(([n]) => n === name)[lang === 'pt' ? 1 : 2];
+const thumbs = (id, opt) => VIEWS[opt].map((n, i) => `<button type="button" data-act="pv" data-id="${id}" data-n="${n}" aria-pressed="${i === 0}" aria-label="${esc(caption(id, n))}"><img src="${photo(id, n, true)}" width="760" height="507" loading="lazy" decoding="async" alt=""></button>`).join('');
+const preview = (id) => {
+  const o = pick(id), n = VIEWS[o][0];
+  return `<div class="pv" data-pv="${id}"><div class="pv-main"><img src="${photo(id, n)}" width="1296" height="864" loading="lazy" decoding="async" alt="${esc(caption(id, n))}"><p class="pv-tag" aria-live="polite">${t[o]}</p></div><div class="pv-thumbs">${thumbs(id, o)}</div></div>`;
+};
+const about = (id) => (pick(id) === 'key' ? t.keyText : `${sizeText(byId[id])}. ${byId[id][lang].parts}.`);
+function showView(id, name) {
+  const box = $(`[data-pv="${id}"]`), main = $('.pv-main', box);
+  $$('.pv-thumbs button', box).forEach((b) => b.setAttribute('aria-pressed', b.dataset.n === name));
+  const img = new Image();
+  img.alt = caption(id, name);
+  img.src = photo(id, name);
+  main.dataset.want = name;
+  img.decode().catch(() => {}).then(() => {
+    if (main.dataset.want !== name) return;
+    const old = $$('img', main);
+    img.className = 'in';
+    old[old.length - 1].after(img);
+    setTimeout(() => old.forEach((o) => o.remove()), reducedMotion ? 0 : 380);
+  });
+}
+function showVersion(id, opt) {
+  const box = $(`[data-pv="${id}"]`);
+  $('.pv-tag', box).textContent = t[opt];
+  $('.pv-thumbs', box).innerHTML = thumbs(id, opt);
+  $(`#${id} .buy-name p`).textContent = about(id);
+  showView(id, VIEWS[opt][0]);
+  // no celular a foto pode estar acima da tela: traz de volta
+  if (!od.open && box.getBoundingClientRect().top < 60) box.scrollIntoView({ block: 'start' });
+}
 
 function chapter(s) {
   const c = s[lang];
@@ -91,9 +125,10 @@ function chapter(s) {
       </div>
     </div>
     <div class="buy panel glass" data-view="buy" data-id="${s.id}" data-blur="9">
-      <div class="buy-name"><strong>${s.name}</strong><p>${sizeText(s)}. ${c.parts}.</p></div>
-      ${versions(s.id, `v-${s.id}`)}
-      <div class="buy-go">
+      ${preview(s.id)}
+      <div class="buy-side">
+        <div class="buy-name"><strong>${s.name}</strong><p>${about(s.id)}</p></div>
+        ${versions(s.id, `v-${s.id}`)}
         <button class="btn btn-buy" type="button" data-act="add" data-id="${s.id}">${t.add}</button>
         ${leadNote()}
       </div>
@@ -118,7 +153,7 @@ function home() {
   <section class="ways" data-view="home" data-id="">
     <h2>${t.waysTitle}</h2>
     <div class="ways-grid">
-      ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=4')}
+      ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=5')}
     </div>
   </section>
   <section class="all" id="estadios" data-view="home" data-id="">
@@ -210,16 +245,13 @@ function onScroll() {
     paint(id);
     const wide = innerWidth > 1000;
     if (stage) {
-      stage.show(view === 'buy' && pick(id) === 'key' ? `${id}-key` : id, dir);
+      // na compra, quem mostra a versão escolhida é a foto do painel: o modelo sai do fundo
+      if (view === 'buy') stage.hide(dir); else stage.show(id, dir);
       const i = STADIUMS.indexOf(s);
       if (view === 'show') stage.setView(s.cam, wide ? { ox: 0.1, oy: 0.07 } : { oy: -0.1 });
       else if (view === 'story') stage.setView(s.story, wide ? { ox: i % 2 ? 0.23 : -0.23, zoom: 1.28 } : { oy: -0.24, zoom: 1.1 });
       else stage.setView(s.cam, { keepDrift: true, oy: 0.05 });
       stage.setCalm(view === 'gallery');
-      if (view === 'buy') {
-        if (pick(id) === 'key') stage.setView({ a: [0, 7], d: 100, t: [0, 0, 12] }, { oy: wide ? 0.09 : 0.2 });
-        else stage.setView(lit ? s.stand : s.cam, { oy: -0.12, zoom: 1.1 });
-      }
       const next = STADIUMS[i + 1];
       if (next) stage.load(next.id).catch(() => {});
     }
@@ -334,7 +366,7 @@ function setVersion(id, opt) {
   choice[id] = opt;
   $$(`[data-version="${id}"]`).forEach((r) => { r.checked = r.value === opt; });
   setLit(opt === 'led');
-  if (!od.open && !exploring && section?.dataset.view === 'buy') { section = null; onScroll(); }
+  showVersion(id, opt);
 }
 document.addEventListener('change', (e) => { if (e.target.dataset.version) { setVersion(e.target.dataset.version, e.target.value); if (od.open) updateOrder(); } });
 
@@ -496,6 +528,7 @@ document.addEventListener('click', (e) => {
     case 'lb-next': movePhoto(1); break;
     case 'lb-close': lb.close(); break;
     case 'buy': openOrder(id); break;
+    case 'pv': showView(id, b.dataset.n); break;
     case 'send': send(); break;
     case 'v-close': closeViewer(); break;
     case 'v-layer': stage.setLayer(b.dataset.l, toggle()); break;
@@ -535,7 +568,7 @@ renderPage();
 }
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js?v=5');
+  const { createStage } = await import('./stage.js?v=6');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },
