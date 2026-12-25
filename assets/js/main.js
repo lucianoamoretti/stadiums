@@ -210,7 +210,7 @@ function onScroll() {
       else stage.setView(s.cam, { keepDrift: true, oy: 0.05 });
       stage.setCalm(view === 'gallery');
       if (view === 'buy') {
-        if (pick(id) === 'key') stage.setView({ a: [20, 7], d: 84, t: [0, 0, 12] }, { oy: -0.16 });
+        if (pick(id) === 'key') stage.setView({ a: [0, 7], d: 100, t: [0, 0, 12] }, { oy: wide ? 0.09 : 0.2 });
         else stage.setView(lit ? s.stand : s.cam, { oy: -0.12, zoom: 1.1 });
       }
       const next = STADIUMS[i + 1];
@@ -526,7 +526,7 @@ renderPage();
 }
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js?v=4');
+  const { createStage } = await import('./stage.js?v=5');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },

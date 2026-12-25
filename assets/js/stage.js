@@ -195,7 +195,11 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     let moving = false;
     const k = 1 - Math.exp(-dt * (exploring ? 7 : 3.6));
     const now = performance.now();
-    if (spin && !calm && now - lastDrag > 2500) { drift += dt * (exploring ? 9 : 5); moving = true; }
+    if (spin && !calm && now - lastDrag > 2500) {
+      if (active?.endsWith('-key')) drift += (Math.sin(now / 1400) * 32 - drift) * (1 - Math.exp(-dt * 2)); // o chaveiro balança de frente
+      else drift += dt * (exploring ? 9 : 5);
+      moving = true;
+    }
     for (const p of ['el', 'd', 'x', 'y', 'z', 'ox', 'oy']) {
       const diff = goal[p] - cam[p];
       cam[p] += diff * k;
