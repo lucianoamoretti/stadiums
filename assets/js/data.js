@@ -687,7 +687,7 @@ export const STADIUMS = [
       ['led', "Refletores acesos", "Floodlights on"],
       ['stand', "Stand com entrada USB-C e botão liga/desliga", "Stand with USB-C port and on/off switch"],
       ['arch', "Os arcos da cobertura", "The roof arches"],
-      ['letters', "O telão e as letras BFR em relevo", "The screen and the raised BFR letters"],
+      ['letters', "As letras BFR na arquibancada", "The BFR letters in the stand"],
       ['ramps', "As rampas circulares", "The circular ramps"],
       ['led2', "Noite de jogo", "Match night"],
       ['stands', "A arquibancada preta e branca", "The black and white stands"],

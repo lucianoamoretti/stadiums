@@ -81,7 +81,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=5`).then((gltf) => {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=6`).then((gltf) => {
       for (const name of Object.keys(st.lift)) {
         const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
