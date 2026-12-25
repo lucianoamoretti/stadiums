@@ -59,14 +59,29 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const models = new Map();
+  // com muitos estádios, só os últimos vistos ficam na memória
+  const KEEP = 5;
+  function trim() {
+    for (const [id, m] of models) {
+      if (models.size < KEEP) break;
+      if (!m.loaded || m.root.visible || id === active) continue;
+      m.root.traverse((o) => {
+        if (o.isMesh) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      scene.remove(m.root);
+      models.delete(id);
+    }
+  }
   function load(id) {
-    if (models.has(id)) return models.get(id).ready;
+    if (models.has(id)) { const hit = models.get(id); models.delete(id); models.set(id, hit); return hit.ready; }
+    trim();
     const st = stadiums.find((s) => s.id === id);
     const m = { id, st, root: new Group(), layers: {}, loaded: false, y: -TRAVEL, settle: 0 };
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=4`).then((gltf) => {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=5`).then((gltf) => {
       for (const name of Object.keys(st.lift)) {
         const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
