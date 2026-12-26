@@ -2,6 +2,11 @@
 // cam: a = [azimute, elevação] em graus, d = distância, t = ponto observado (x, y, z do Fusion, em cm)
 export const UI = {
   pt: {
+    title: 'YAMA Stadiums: miniaturas de estádios impressas em 3D',
+    find: 'Buscar estádio', findShort: 'Buscar', findPh: 'Estádio, time ou cidade', groups: 'Categorias', every: 'Todos',
+    found: (n) => (n === 1 ? '1 estádio' : `${n} estádios`),
+    none: (q) => (q ? `Nenhum estádio encontrado para “${q}”.` : 'Nenhum estádio aqui ainda.'),
+    everywhere: 'Buscar em todos', askNew: 'Pedir este estádio', moreFrom: (g) => `Mais estádios: ${g}`, seeAll: 'Ver todos',
     heroTitle: 'Estádios em 3D para a sua estante',
     heroText: 'Miniaturas impressas em 3D de estádios que fizeram história. Gire cada uma na tela, separe os andares e acenda os refletores.',
     heroGo: 'Escolher um estádio',
@@ -59,6 +64,11 @@ export const UI = {
     jump: 'Ir para um estádio',
   },
   en: {
+    title: 'YAMA Stadiums: 3D-printed stadium miniatures',
+    find: 'Find a stadium', findShort: 'Search', findPh: 'Stadium, team or city', groups: 'Categories', every: 'All',
+    found: (n) => (n === 1 ? '1 stadium' : `${n} stadiums`),
+    none: (q) => (q ? `No stadium found for “${q}”.` : 'No stadiums here yet.'),
+    everywhere: 'Search all', askNew: 'Ask for this stadium', moreFrom: (g) => `More stadiums: ${g}`, seeAll: 'See all',
     heroTitle: 'Stadiums in 3D for your shelf',
     heroText: '3D-printed miniatures of stadiums that made history. Spin each one on screen, separate the levels and switch on the floodlights.',
     heroGo: 'Choose a stadium',

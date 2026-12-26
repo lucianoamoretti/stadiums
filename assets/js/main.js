@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js?v=7';
-import { STADIUMS, UI } from './data.js?v=9';
+import { STADIUMS, UI } from './data.js?v=10';
+import { GROUPS, groupOf, search } from './find.js?v=1';
 import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -15,6 +16,10 @@ let current = 'arena';
 let section = null;
 let stage = null;
 let exploring = false;
+let page = '';            // estádio aberto; vazio é a página inicial
+let homeY = 0;            // onde a pessoa estava na lista
+const find = { q: '', group: '' };   // filtro da página inicial
+const menu = { q: '', group: '' };   // filtro do menu de busca
 const opened = new Set(); // estádios que a pessoa deixou desmontados
 let lit = false;          // refletores acesos: mostra a versão com LED e o stand
 const choice = {};        // versão escolhida em cada estádio
@@ -39,10 +44,63 @@ const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : 
 const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
+  find: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7"/><path d="M13 13l4.5 4.5"/></svg>',
   x: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
   l: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg>',
   r: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5L14 10l-6.5 6.5"/></svg>',
 };
+
+/* ---------- busca e categorias ---------- */
+const groupName = (g) => g[lang];
+const field = (box, state) => `<div class="find-field">${icon.find}<input type="search" data-find="${box}" value="${esc(state.q)}" placeholder="${t.findPh}" aria-label="${t.find}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>`;
+const cats = (box, state) => `<div class="cats" role="group" aria-label="${t.groups}">${[{ id: '', pt: UI.pt.every, en: UI.en.every }, ...GROUPS].map((g) => `<button type="button" data-act="cat" data-box="${box}" data-g="${g.id}" aria-pressed="${state.group === g.id}">${groupName(g)} <span>${g.id ? STADIUMS.filter((s) => groupOf(s) === g).length : STADIUMS.length}</span></button>`).join('')}</div>`;
+const card = (s) => `<a href="#${s.id}" data-go="${s.id}"><img src="${photo(s.id, 'wide', true)}" width="760" height="507" loading="lazy" decoding="async" alt=""><img class="lit" src="${photo(s.id, 'led', true)}" width="760" height="507" loading="lazy" decoding="async" alt="">
+        <strong>${s.name}</strong><span>${s[lang].city}</span></a>`;
+const row = (s) => `<a href="#${s.id}" data-go="${s.id}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" loading="lazy" decoding="async" alt=""><strong>${s.name}</strong><span>${s[lang].usedBy}</span></a>`;
+const none = (state) => `<div class="none"><p>${t.none(esc(state.q.trim()))}</p><div>${state.group ? `<button class="btn btn-line" type="button" data-act="everywhere">${t.everywhere}</button>` : ''}<a class="btn btn-buy" href="${askUrl()}" target="_blank" rel="noopener">${t.askNew}</a></div></div>`;
+// sem busca, a lista vem separada por país; com busca, vem do mais parecido para o menos
+function results(state, item, cls) {
+  const hits = search(STADIUMS, state.q, state.group);
+  if (!hits.length) return none(state);
+  if (state.q.trim()) return `<div class="${cls}">${hits.map(item).join('')}</div>`;
+  return GROUPS.filter((g) => hits.some((s) => groupOf(s) === g)).map((g) => `<section class="group"><h3>${groupName(g)}</h3><div class="${cls}">${hits.filter((s) => groupOf(s) === g).map(item).join('')}</div></section>`).join('');
+}
+const boxes = { home: { state: find, item: card, cls: 'all-grid', root: () => $('#estadios') }, menu: { state: menu, item: row, cls: 'rows', root: () => $('#finder') } };
+function refresh(box) {
+  const { state, item, cls, root } = boxes[box], el = root();
+  $('.results', el).innerHTML = results(state, item, cls);
+  $$('.cats button', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === state.group));
+  const n = search(STADIUMS, state.q, state.group).length;
+  $('.count', el).textContent = t.found(n);
+  if (box === 'menu') $('.results', el).scrollTop = 0;
+  else {
+    // com a barra presa no topo, a lista filtrada volta para o começo
+    const bar = $('.find', el), gap = $('.results', el).getBoundingClientRect().top - parseFloat(getComputedStyle(bar).top) - bar.offsetHeight - 50;
+    if (gap < 0) scrollTo({ top: scrollY + gap, behavior: 'instant' });
+  }
+}
+const fd = $('#finder');
+function openFinder() {
+  menu.q = '';
+  menu.group = page ? '' : menu.group;
+  fd.innerHTML = `<div class="f-head"><h2 id="f-title">${t.find}</h2><button class="btn btn-line" type="button" data-act="f-close">${t.close}</button></div>${field('menu', menu)}${cats('menu', menu)}<p class="count" role="status"></p><div class="results"></div>`;
+  refresh('menu');
+  fd.showModal();
+  $('input', fd).focus();
+}
+fd.addEventListener('click', (e) => { if (e.target === fd) fd.close(); });
+document.addEventListener('input', (e) => { const box = e.target.dataset?.find; if (box) { boxes[box].state.q = e.target.value; refresh(box); } });
+document.addEventListener('keydown', (e) => {
+  const box = e.target.dataset?.find, inRows = e.target.closest?.('.rows a');
+  if (box && e.key === 'Enter') { e.preventDefault(); if (boxes[box].state.q.trim()) $('.results a[data-go]', boxes[box].root())?.click(); return; }
+  if (box === 'menu' && e.key === 'ArrowDown') { e.preventDefault(); $('.rows a', fd)?.focus(); return; }
+  if (inRows && /^Arrow(Up|Down)$/.test(e.key)) {
+    e.preventDefault();
+    const all = $$('.rows a', fd), i = all.indexOf(inRows) + (e.key === 'ArrowDown' ? 1 : -1);
+    (all[i] || (i < 0 ? $('input', fd) : inRows)).focus();
+  }
+  if (e.key === '/' && !e.target.closest?.('input, textarea, select') && !$('dialog[open]') && !exploring) { e.preventDefault(); openFinder(); }
+});
 
 /* ---------- conteúdo ---------- */
 const leadNote = () => `<p class="lead">${t.lead(...CONFIG.leadDays)} <a href="${askUrl()}" target="_blank" rel="noopener">${t.ask}</a></p>`;
@@ -88,9 +146,10 @@ function showVersion(id, opt) {
 function chapter(s) {
   const c = s[lang];
   return `
-  <section class="stadium" id="${s.id}" ${s.dark ? `data-dark="${s.id}"` : ''} aria-labelledby="${s.id}-name">
+  <section class="stadium ${STADIUMS.indexOf(s) % 2 ? 'alt' : ''}" id="${s.id}" ${s.dark ? `data-dark="${s.id}"` : ''} aria-labelledby="${s.id}-name">
     <div class="show" data-view="show" data-id="${s.id}" style="--still:url(../photos/${s.id}-wide.webp)">
-      <h2 class="name" id="${s.id}-name"><span>${s.name}</span></h2>
+      <a class="back" href="#estadios" data-go="estadios">${icon.l}${t.allTitle}</a>
+      <h2 class="name" id="${s.id}-name" tabindex="-1"><span>${s.name}</span></h2>
       <div class="show-foot">
         <div class="intro panel glass" data-blur="9">
           <p>${c.intro}</p>
@@ -133,7 +192,14 @@ function chapter(s) {
         ${leadNote()}
       </div>
     </div>
+    ${more(s)}
   </section>`;
+}
+// no fim da página, os outros do mesmo país
+function more(s) {
+  const g = groupOf(s);
+  return `<div class="more" data-view="more" data-id="${s.id}"><div class="more-head"><h3>${t.moreFrom(groupName(g))}</h3><a class="btn btn-line" href="#estadios" data-go="estadios">${t.seeAll}</a></div>
+    <div class="all-grid">${STADIUMS.filter((x) => x !== s && groupOf(x) === g).map(card).join('')}</div></div>`;
 }
 
 const lowest = (opt) => Math.min(...STADIUMS.map((s) => priceOf(s.id, opt)));
@@ -150,18 +216,17 @@ function home() {
       <div><a class="btn btn-buy" href="#estadios">${t.heroGo}</a><button class="btn glass" type="button" data-act="hero-light" aria-pressed="${heroLit}"><span>${t.lights}</span></button></div>
     </div>
   </section>
+  <section class="all" id="estadios" data-view="home" data-id="">
+    <h2>${t.allTitle}</h2><p>${t.allText}</p>
+    <div class="find glass" data-blur="10">${field('home', find)}${cats('home', find)}</div>
+    <p class="count" role="status">${t.found(search(STADIUMS, find.q, find.group).length)}</p>
+    <div class="results">${results(find, card, 'all-grid')}</div>
+    <a class="next" href="${askUrl()}" target="_blank" rel="noopener"><strong>${t.nextTitle}</strong><span>${t.nextText}</span></a>
+  </section>
   <section class="ways" data-view="home" data-id="">
     <h2>${t.waysTitle}</h2>
     <div class="ways-grid">
       ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=9')}
-    </div>
-  </section>
-  <section class="all" id="estadios" data-view="home" data-id="">
-    <h2>${t.allTitle}</h2><p>${t.allText}</p>
-    <div class="all-grid">${STADIUMS.map((s) => `
-      <a href="#${s.id}" data-go="${s.id}"><img src="${photo(s.id, 'wide', true)}" width="760" height="507" loading="lazy" decoding="async" alt=""><img class="lit" src="${photo(s.id, 'led', true)}" width="760" height="507" loading="lazy" decoding="async" alt="">
-        <strong>${s.name}</strong><span>${s[lang].city}</span></a>`).join('')}
-      <a class="next" href="${askUrl()}" target="_blank" rel="noopener"><strong>${t.nextTitle}</strong><span>${t.nextText}</span></a>
     </div>
   </section>`;
 }
@@ -171,16 +236,16 @@ function renderPage() {
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
   $$('.lang button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   $('#main').innerHTML = `
-  ${home()}
-  ${STADIUMS.map(chapter).join('')}
+  <div id="home" ${page ? 'hidden' : ''}>${home()}</div>
+  <div id="page">${page ? chapter(byId[page]) : ''}</div>
   <footer class="end">
     <div><h2>${t.footTitle}</h2><div class="end-row"><p>${t.footText}</p><a class="btn btn-buy" href="${igUrl}" target="_blank" rel="noopener">${t.footCta}</a></div></div>
     <small>${t.legal}</small>
   </footer>`;
-  $('#dock').setAttribute('aria-label', t.jump);
-  $('#dock').innerHTML = `<div class="dock-row">${STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
-    + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
-  $('.cart-btn .cart-label').textContent = t.cart;
+  $('.find-btn').setAttribute('aria-label', t.find);
+  $('.find-btn span').textContent = t.findShort;
+  drawDock();
+  $('[data-act=cart] .cart-label').textContent = t.cart;
   countCart();
   $('#loading').textContent = t.loading;
   fitNames();
@@ -188,6 +253,40 @@ function renderPage() {
   section = null;
   onScroll();
 }
+
+// a doca leva aos estádios do mesmo país
+function drawDock() {
+  const dock = $('#dock');
+  dock.hidden = !page;
+  document.title = page ? `${byId[page].name} | YAMA Stadiums` : t.title;
+  if (!page) return;
+  const g = groupOf(byId[page]);
+  dock.setAttribute('aria-label', groupName(g));
+  dock.innerHTML = `<button class="btn dock-find" type="button" data-act="find" aria-label="${t.find}">${icon.find}</button><div class="dock-row">${STADIUMS.filter((s) => groupOf(s) === g).map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
+    + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
+}
+// cada estádio é uma página: o endereço diz qual está aberta
+function go(to, push = true, y = null) {
+  const id = byId[to] ? to : '';
+  if (push) history.pushState(null, '', `#${to || 'inicio'}`);
+  if (fd.open) fd.close();
+  if (id !== page) {
+    if (!page) homeY = scrollY;
+    page = id;
+    $('#home').hidden = !!id;
+    $('#page').innerHTML = id ? chapter(byId[id]) : '';
+    drawDock();
+    initGlass();
+    if (id) fitNames();
+  }
+  const top = y ?? (to === 'estadios' ? scrollY + $('#estadios').getBoundingClientRect().top : 0);
+  scrollTo({ top, behavior: 'instant' });
+  section = null;
+  onScroll();
+  if (id) $(`#${id}-name`).focus({ preventScroll: true });
+}
+history.scrollRestoration = 'manual';
+addEventListener('popstate', () => { if (exploring) closeViewer(); $$('dialog[open]').forEach((d) => d.close()); const to = location.hash.slice(1); go(to, false, byId[to] || !page ? null : homeY); });
 
 // Cada nome ocupa a largura da tela: a letra alarga ou estreita, como num letreiro de fachada.
 function fitNames() {
@@ -214,14 +313,15 @@ function paint(id) {
   $('meta[name=theme-color]').content = s.bg;
   $$('[data-dock]').forEach((a) => (a.dataset.dock === id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   // com muitos estádios a doca rola: mantém o atual à vista
-  const now = $('[data-dock][aria-current]'), row = $('.dock-row');
-  if (now) row.scrollTo({ left: now.offsetLeft - (row.clientWidth - now.offsetWidth) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
+  const now = $('[data-dock][aria-current]'), strip = $('.dock-row');
+  if (now) strip.scrollTo({ left: now.offsetLeft - (strip.clientWidth - now.offsetWidth) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
 }
 
 let sections = [];
+const views = () => $$('[data-view]').filter((el) => !el.closest('[hidden]'));
 function onScroll() {
   if (exploring) return;
-  sections = $$('[data-view]');
+  sections = views();
   const mid = innerHeight * 0.5;
   let best = sections[0];
   for (const el of sections) if (el.getBoundingClientRect().top <= mid) best = el;
@@ -234,7 +334,6 @@ function onScroll() {
       paint('');
       stage?.hide(-1);
       stage?.setCalm(true);
-      stage?.load(STADIUMS[0].id).catch(() => {});
     }
     return;
   }
@@ -246,14 +345,12 @@ function onScroll() {
     const wide = innerWidth > 1000;
     if (stage) {
       // na compra, quem mostra a versão escolhida é a foto do painel: o modelo sai do fundo
-      if (view === 'buy') stage.hide(dir); else stage.show(id, dir);
+      if (view === 'buy' || view === 'more') stage.hide(dir); else stage.show(id, dir);
       const i = STADIUMS.indexOf(s);
       if (view === 'show') stage.setView(s.cam, wide ? { ox: 0.1, oy: 0.07 } : { oy: -0.1 });
       else if (view === 'story') stage.setView(s.story, wide ? { ox: i % 2 ? 0.23 : -0.23, zoom: 1.28 } : { oy: -0.24, zoom: 1.1 });
       else stage.setView(s.cam, { keepDrift: true, oy: 0.05 });
-      stage.setCalm(view === 'gallery');
-      const next = STADIUMS[i + 1];
-      if (next) stage.load(next.id).catch(() => {});
+      stage.setCalm(view === 'gallery' || view === 'more');
     }
   }
   if (stage) {
@@ -378,7 +475,7 @@ function openOrder(id) {
     <div class="o-photo"><img alt=""></div>
     <div class="o-body">
       <div class="o-head"><h3 id="o-title">${t.choose}</h3><button class="btn btn-line" type="submit" value="close" formnovalidate>${t.close}</button></div>
-      <label class="field">${t.stadium}<select name="stadium">${STADIUMS.map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
+      <label class="field">${t.stadium}<select name="stadium">${GROUPS.map((g) => `<optgroup label="${groupName(g)}">${STADIUMS.filter((s) => groupOf(s) === g).map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <div class="o-versions"></div>
       <label class="field o-qty">${t.qty}<input name="qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
       <button class="btn btn-buy" type="button" data-act="add-order">${t.add}</button>
@@ -412,7 +509,7 @@ let buyer = { name: '', note: '' };
 const payOn = () => !!CONFIG.stripe.endpoint && cart.length > 0 && cart.every((i) => priceOf(i.id, i.option) > 0);
 const total = () => cart.reduce((n, i) => n + priceOf(i.id, i.option) * i.qty, 0);
 function countCart() {
-  const n = cart.reduce((a, i) => a + i.qty, 0), b = $('.cart-btn');
+  const n = cart.reduce((a, i) => a + i.qty, 0), b = $('.top [data-act=cart]');
   $('.cart-count', b).textContent = n;
   $('.cart-count', b).hidden = !n;
   b.setAttribute('aria-label', `${t.cart}: ${n}`);
@@ -464,7 +561,7 @@ function openCart(notice) { drawCart(notice); if (!cd.open) cd.showModal(); }
 cd.addEventListener('input', (e) => { if (e.target.name in buyer) { buyer[e.target.name] = e.target.value; $('.c-msg', cd).value = orderMessage(); } });
 cd.addEventListener('click', (e) => {
   if (e.target === cd) cd.close();
-  if (e.target.closest('[data-act=cart-browse]')) { cd.close(); if (exploring) closeViewer(); $('#estadios').scrollIntoView({ behavior: 'instant' }); }
+  if (e.target.closest('[data-act=cart-browse]')) { cd.close(); if (exploring) closeViewer(); go('estadios'); }
 });
 function send() {
   const text = orderMessage(), status = $('small', cd);
@@ -491,24 +588,20 @@ async function pay(btn) {
 
 /* ---------- cliques ---------- */
 document.addEventListener('click', (e) => {
-  // pela doca o salto é direto: quem viaja é o modelo, não a página
-  const link = e.target.closest('[data-go]');
-  if (link) {
+  const link = e.target.closest('[data-go], a[href="#inicio"], a[href="#estadios"]');
+  if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
     e.preventDefault();
-    const top = scrollY + $(`#${link.dataset.go}`).getBoundingClientRect().top;
-    scrollTo({ top, behavior: 'instant' });
-    history.replaceState(null, '', link.hash);
-    onScroll();
+    go(link.dataset.go || link.hash.slice(1));
     return;
   }
   const b = e.target.closest('[data-act], [data-lang]');
   if (!b) return;
   if (b.dataset.lang) {
     if (b.dataset.lang === lang) return;
-    const at = $$('[data-view]').indexOf(section), off = section?.getBoundingClientRect().top;
+    const at = views().indexOf(section), off = section?.getBoundingClientRect().top;
     lang = b.dataset.lang; store.set('lang', lang);
     renderPage();
-    const el = $$('[data-view]')[at];
+    const el = views()[at];
     if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - off, behavior: 'instant' });
     return;
   }
@@ -536,6 +629,10 @@ document.addEventListener('click', (e) => {
     case 'hero-light': setHeroLight(!heroLit); break;
     case 'light': setLit(!lit); break;
     case 'add': addToCart(id, pick(id)); break;
+    case 'find': openFinder(); break;
+    case 'f-close': fd.close(); break;
+    case 'cat': { const box = b.dataset.box; boxes[box].state.group = b.dataset.g; refresh(box); break; }
+    case 'everywhere': { const box = b.closest('dialog') ? 'menu' : 'home'; boxes[box].state.group = ''; refresh(box); break; }
     case 'cart': openCart(); break;
     case 'cart-close': cd.close(); break;
     case 'qty': changeQty(+b.dataset.i, +b.dataset.d); break;
@@ -551,7 +648,10 @@ document.addEventListener('click', (e) => {
 });
 
 /* ---------- início ---------- */
+page = byId[location.hash.slice(1)] ? location.hash.slice(1) : '';
+if (page) current = page;
 renderPage();
+if (location.hash === '#estadios') go('estadios', false);
 // os refletores da abertura se acendem quando a foto termina de carregar
 {
   const on = $('.art-on img');
