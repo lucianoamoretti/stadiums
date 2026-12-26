@@ -35,6 +35,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   scene.add(key, fill);
 
   // versão com LED: uma luz por refletor da miniatura
+  const LID = 4.15; // curso de cada folha do teto retrátil, em cm
   const STAND = 1.36; // altura que o stand acrescenta, em cm
   const floods = [0, 1, 2, 3].map(() => {
     const l = new SpotLight(0xfff3dd, 0, 70, 1.02, 0.85, 1.25);
@@ -81,11 +82,13 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     m.root.visible = false;
     scene.add(m.root);
     models.set(id, m);
-    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=6`).then((gltf) => {
+    m.ready = loader.loadAsync(`assets/models/${id}.glb?v=7`).then((gltf) => {
       for (const name of Object.keys(st.lift)) {
-        const o = gltf.scene.getObjectByName(name);
         const holder = new Group();
-        holder.add(o);
+        // o teto retrátil são duas folhas que correm nos trilhos
+        if (name === 'lid') {
+          m.lids = ['lida', 'lidb'].map((n) => { const leaf = new Group(); leaf.add(gltf.scene.getObjectByName(n)); holder.add(leaf); return leaf; });
+        } else holder.add(gltf.scene.getObjectByName(name));
         m.layers[name] = holder;
         m.root.add(holder);
       }
@@ -137,6 +140,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
   let W = 1, H = 1;
   let shadowDirty = true;
   const hidden = new Set();
+  let lidOn = false, lid = 0;
 
   function fit() {
     // afasta a câmera em telas estreitas para o estádio caber inteiro
@@ -206,6 +210,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     if (Math.abs(azDiff) > 0.01) moving = true;
 
     if (Math.abs(explodeGoal - explode) > 0.0005) { explode += (explodeGoal - explode) * (1 - Math.exp(-dt * 5)); shadowDirty = true; moving = true; }
+    if (lid !== (lidOn ? 1 : 0)) { lid = lidOn ? Math.min(1, lid + dt / 1.6) : Math.max(0, lid - dt / 1.6); moving = true; }
     if (Math.abs(nightGoal - night) > 0.002) { night += (nightGoal - night) * (1 - Math.exp(-dt * 4)); shadowDirty = true; moving = true; }
 
     for (const m of models.values()) {
@@ -227,6 +232,10 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
       m.stand.visible = night > 0.02;
       if (m.lampMaterial) m.lampMaterial.emissiveIntensity = 7 * night;
       m.leds.forEach((l) => { l.lamp.visible = night > 0.02; l.glow.visible = night > 0.05; l.glow.material.opacity = night; });
+      if (m.lids && m.slid !== lid) {
+        m.lids[0].position.z = LID * smooth(lid); m.lids[1].position.z = -LID * smooth(lid);
+        m.slid = lid; shadowDirty = true; moving = true;
+      }
       Object.entries(m.st.lift).forEach(([name, h], i) => {
         // montagem: cada andar desce um pouco depois do anterior
         const t = on ? smooth((m.settle * 1.7) - i * 0.14) : 1;
@@ -335,7 +344,7 @@ export function createStage(canvas, stadiums, { reducedMotion, onState }) {
     setSpin(v) { spin = v; lastDrag = -1e9; wake(); },
     setCalm(v) { if (calm !== v) { calm = v; wake(); } },
     setExploring(v) { exploring = v; wake(); },
-    setLayer(name, on) { on ? hidden.delete(name) : hidden.add(name); wake(); },
+    setLayer(name, on) { if (name === 'lid') lidOn = on; else on ? hidden.delete(name) : hidden.add(name); wake(); },
     nudge(dx, dy, dz) { drift += dx; goal.el = clamp(goal.el + dy, 3, 89); goal.d = clamp(goal.d * dz, 9, 110); lastDrag = performance.now(); wake(); },
     get spinning() { return spin; },
     // usado nos testes

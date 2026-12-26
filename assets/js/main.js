@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=5';
-import { STADIUMS, UI } from './data.js?v=7';
+import { CONFIG } from './config.js?v=6';
+import { STADIUMS, UI } from './data.js?v=8';
 import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -35,7 +35,7 @@ const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { st
 const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
 const pick = (id) => choice[id] || 'plain';
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
-const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=7`;
+const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=8`;
 const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
 const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
 const icon = {
@@ -143,7 +143,7 @@ function home() {
       <div class="way-text"><h3>${t[o]}</h3><p>${t.ways[o]}</p>${lowest(o) ? `<span>${t.from} ${fmt(lowest(o))}</span>` : ''}</div></article>`;
   return `
   <section class="hero ${heroLit ? 'lit' : ''}" id="inicio" data-view="home" data-id="">
-    <div class="hero-art" aria-hidden="true">${['off', 'on'].map((k) => `<picture class="art-${k}"><source media="(max-width: 720px)" srcset="assets/photos/home-tall-${k}.webp?v=7"><img src="assets/photos/home-wide-${k}.webp?v=7" alt="" ${k === 'off' ? 'fetchpriority="high"' : ''}></picture>`).join('')}</div>
+    <div class="hero-art" aria-hidden="true">${['off', 'on'].map((k) => `<picture class="art-${k}"><source media="(max-width: 720px)" srcset="assets/photos/home-tall-${k}.webp?v=8"><img src="assets/photos/home-wide-${k}.webp?v=8" alt="" ${k === 'off' ? 'fetchpriority="high"' : ''}></picture>`).join('')}</div>
     <h1>${t.heroTitle}</h1>
     <div class="hero-foot">
       <p>${t.heroText}</p>
@@ -153,7 +153,7 @@ function home() {
   <section class="ways" data-view="home" data-id="">
     <h2>${t.waysTitle}</h2>
     <div class="ways-grid">
-      ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=7')}
+      ${way('plain', photo('maracana', 'wide'))}${way('led', photo('olimpico', 'led'))}${way('key', 'assets/photos/home-keys.webp?v=8')}
     </div>
   </section>
   <section class="all" id="estadios" data-view="home" data-id="">
@@ -178,7 +178,7 @@ function renderPage() {
     <small>${t.legal}</small>
   </footer>`;
   $('#dock').setAttribute('aria-label', t.jump);
-  $('#dock').innerHTML = `<div class="dock-row">${STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=7" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
+  $('#dock').innerHTML = `<div class="dock-row">${STADIUMS.map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=8" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
     + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
   $('.cart-btn .cart-label').textContent = t.cart;
   countCart();
@@ -287,7 +287,7 @@ function openViewer(id) {
     <button class="btn glass v-close" type="button" data-act="v-close">${icon.x}${t.close}</button>
     <div class="v-side panel glass" data-blur="9">
       <div><label for="v-range">${t.separate}</label><input id="v-range" type="range" min="0" max="100" value="${opened.has(id) ? 100 : 0}"></div>
-      <div class="chips" role="group" aria-label="${t.layers}">${Object.keys(s.lift).map((l) => `<button class="btn btn-line" type="button" data-act="v-layer" data-l="${l}" aria-pressed="true"><span>${s.levels[lang][l]}</span></button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="${t.layers}">${Object.keys(s.lift).map((l) => `<button class="btn btn-line" type="button" data-act="v-layer" data-l="${l}" aria-pressed="${l !== 'lid'}"><span>${s.levels[lang][l]}</span></button>`).join('')}</div>
       <div class="chips"><button class="btn btn-line" type="button" data-act="v-spin" aria-pressed="${stage.spinning}"><span>${t.spin}</span></button><button class="btn btn-line" type="button" data-act="light" aria-pressed="${lit}"><span>${t.lights}</span></button></div>
     </div>
     <p class="v-hint">${t.hint}</p>
@@ -313,7 +313,7 @@ function closeViewer() {
   exploring = false;
   $('#viewer').hidden = true;
   document.body.classList.remove('exploring');
-  Object.keys(byId[current].lift).forEach((l) => stage.setLayer(l, true));
+  Object.keys(byId[current].lift).forEach((l) => stage.setLayer(l, l !== 'lid'));
   stage.setExploring(false);
   section = null;
   onScroll();
@@ -568,7 +568,7 @@ renderPage();
 }
 document.fonts?.ready.then(fitNames);
 try {
-  const { createStage } = await import('./stage.js?v=8');
+  const { createStage } = await import('./stage.js?v=9');
   stage = createStage($('#stage'), STADIUMS, {
     reducedMotion,
     onState: ({ loading, failed }) => { $('#loading').hidden = !loading; if (failed) document.body.classList.add('no3d'); },
