@@ -50,3 +50,7 @@ Abra `http://localhost:8000`. Abrir o `index.html` direto não funciona, porque 
 ## Créditos
 
 three.js (MIT), fontes Anybody e Instrument Sans (SIL OFL).
+
+## Busca, países e ligas
+
+Tudo em `assets/js/find.js`. A lista começa pelo país de quem visita, descoberto pelo fuso horário do aparelho (sem pedir permissão). Para ver como fica em outro país, abra o site com `?pais=br` (ou `ar`, `mx`, `gb`, `ie`, `es`, `it`, `de`, `fr`). A liga de um estádio é a do país; as exceções ficam em `SPECIAL`.

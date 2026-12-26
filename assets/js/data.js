@@ -3,7 +3,7 @@
 export const UI = {
   pt: {
     title: 'YAMA Stadiums: miniaturas de estádios impressas em 3D',
-    find: 'Buscar estádio', findShort: 'Buscar', findPh: 'Estádio, time ou cidade', groups: 'Categorias', every: 'Todos',
+    find: 'Buscar estádio', findShort: 'Buscar', findPh: 'Time ou estádio', groups: 'Categorias', by: { country: 'País', league: 'Liga' }, leagues: 'Ligas', every: 'Todos',
     found: (n) => (n === 1 ? '1 estádio' : `${n} estádios`),
     none: (q) => (q ? `Nenhum estádio encontrado para “${q}”.` : 'Nenhum estádio aqui ainda.'),
     everywhere: 'Buscar em todos', askNew: 'Pedir este estádio', moreFrom: (g) => `Mais estádios: ${g}`, seeAll: 'Ver todos',
@@ -65,7 +65,7 @@ export const UI = {
   },
   en: {
     title: 'YAMA Stadiums: 3D-printed stadium miniatures',
-    find: 'Find a stadium', findShort: 'Search', findPh: 'Stadium, team or city', groups: 'Categories', every: 'All',
+    find: 'Find a stadium', findShort: 'Search', findPh: 'Team or stadium', groups: 'Categories', by: { country: 'Country', league: 'League' }, leagues: 'Leagues', every: 'All',
     found: (n) => (n === 1 ? '1 stadium' : `${n} stadiums`),
     none: (q) => (q ? `No stadium found for “${q}”.` : 'No stadiums here yet.'),
     everywhere: 'Search all', askNew: 'Ask for this stadium', moreFrom: (g) => `More stadiums: ${g}`, seeAll: 'See all',

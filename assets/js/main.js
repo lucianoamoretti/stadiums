@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js?v=7';
-import { STADIUMS, UI } from './data.js?v=10';
-import { GROUPS, groupOf, search } from './find.js?v=1';
+import { STADIUMS, UI } from './data.js?v=11';
+import { GROUPS, groupOf, related, search } from './find.js?v=2';
 import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -18,8 +18,8 @@ let stage = null;
 let exploring = false;
 let page = '';            // estádio aberto; vazio é a página inicial
 let homeY = 0;            // onde a pessoa estava na lista
-const find = { q: '', group: '' };   // filtro da página inicial
-const menu = { q: '', group: '' };   // filtro do menu de busca
+const find = { q: '', by: 'country', group: '' };   // filtro da página inicial
+const menu = { q: '', by: 'country', group: '' };   // filtro do menu de busca
 const opened = new Set(); // estádios que a pessoa deixou desmontados
 let lit = false;          // refletores acesos: mostra a versão com LED e o stand
 const choice = {};        // versão escolhida em cada estádio
@@ -53,24 +53,25 @@ const icon = {
 /* ---------- busca e categorias ---------- */
 const groupName = (g) => g[lang];
 const field = (box, state) => `<div class="find-field">${icon.find}<input type="search" data-find="${box}" value="${esc(state.q)}" placeholder="${t.findPh}" aria-label="${t.find}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>`;
-const cats = (box, state) => `<div class="cats" role="group" aria-label="${t.groups}">${[{ id: '', pt: UI.pt.every, en: UI.en.every }, ...GROUPS].map((g) => `<button type="button" data-act="cat" data-box="${box}" data-g="${g.id}" aria-pressed="${state.group === g.id}">${groupName(g)} <span>${g.id ? STADIUMS.filter((s) => groupOf(s) === g).length : STADIUMS.length}</span></button>`).join('')}</div>`;
+const chips = (box, state) => [{ id: '', pt: UI.pt.every, en: UI.en.every }, ...GROUPS[state.by]].map((g) => `<button type="button" data-act="cat" data-box="${box}" data-g="${g.id}" aria-pressed="${state.group === g.id}">${groupName(g)} <span>${g.id ? STADIUMS.filter((s) => groupOf(s, state.by) === g).length : STADIUMS.length}</span></button>`).join('');
+const cats = (box, state) => `<div class="by" role="group" aria-label="${t.groups}">${['country', 'league'].map((k) => `<button type="button" data-act="by" data-box="${box}" data-by="${k}" aria-pressed="${state.by === k}">${t.by[k]}</button>`).join('')}</div><div class="cats" role="group" aria-label="${t.groups}">${chips(box, state)}</div>`;
 const card = (s) => `<a href="#${s.id}" data-go="${s.id}"><img src="${photo(s.id, 'wide', true)}" width="760" height="507" loading="lazy" decoding="async" alt=""><img class="lit" src="${photo(s.id, 'led', true)}" width="760" height="507" loading="lazy" decoding="async" alt="">
         <strong>${s.name}</strong><span>${s[lang].city}</span></a>`;
 const row = (s) => `<a href="#${s.id}" data-go="${s.id}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" loading="lazy" decoding="async" alt=""><strong>${s.name}</strong><span>${s[lang].usedBy}</span></a>`;
 const none = (state) => `<div class="none"><p>${t.none(esc(state.q.trim()))}</p><div>${state.group ? `<button class="btn btn-line" type="button" data-act="everywhere">${t.everywhere}</button>` : ''}<a class="btn btn-buy" href="${askUrl()}" target="_blank" rel="noopener">${t.askNew}</a></div></div>`;
 // sem busca, a lista vem separada por país; com busca, vem do mais parecido para o menos
 function results(state, item, cls) {
-  const hits = search(STADIUMS, state.q, state.group);
+  const hits = search(STADIUMS, state.q, state.group, state.by);
   if (!hits.length) return none(state);
   if (state.q.trim()) return `<div class="${cls}">${hits.map(item).join('')}</div>`;
-  return GROUPS.filter((g) => hits.some((s) => groupOf(s) === g)).map((g) => `<section class="group"><h3>${groupName(g)}</h3><div class="${cls}">${hits.filter((s) => groupOf(s) === g).map(item).join('')}</div></section>`).join('');
+  return GROUPS[state.by].filter((g) => hits.some((s) => groupOf(s, state.by) === g)).map((g) => `<section class="group"><h3>${groupName(g)}</h3><div class="${cls}">${hits.filter((s) => groupOf(s, state.by) === g).map(item).join('')}</div></section>`).join('');
 }
 const boxes = { home: { state: find, item: card, cls: 'all-grid', root: () => $('#estadios') }, menu: { state: menu, item: row, cls: 'rows', root: () => $('#finder') } };
 function refresh(box) {
   const { state, item, cls, root } = boxes[box], el = root();
   $('.results', el).innerHTML = results(state, item, cls);
   $$('.cats button', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === state.group));
-  const n = search(STADIUMS, state.q, state.group).length;
+  const n = search(STADIUMS, state.q, state.group, state.by).length;
   $('.count', el).textContent = t.found(n);
   if (box === 'menu') $('.results', el).scrollTop = 0;
   else {
@@ -80,9 +81,8 @@ function refresh(box) {
   }
 }
 const fd = $('#finder');
-function openFinder() {
-  menu.q = '';
-  menu.group = page ? '' : menu.group;
+function openFinder(by = menu.by) {
+  Object.assign(menu, { q: '', group: '', by });
   fd.innerHTML = `<div class="f-head"><h2 id="f-title">${t.find}</h2><button class="btn btn-line" type="button" data-act="f-close">${t.close}</button></div>${field('menu', menu)}${cats('menu', menu)}<p class="count" role="status"></p><div class="results"></div>`;
   refresh('menu');
   fd.showModal();
@@ -197,9 +197,9 @@ function chapter(s) {
 }
 // no fim da página, os outros do mesmo país
 function more(s) {
-  const g = groupOf(s);
-  return `<div class="more" data-view="more" data-id="${s.id}"><div class="more-head"><h3>${t.moreFrom(groupName(g))}</h3><a class="btn btn-line" href="#estadios" data-go="estadios">${t.seeAll}</a></div>
-    <div class="all-grid">${STADIUMS.filter((x) => x !== s && groupOf(x) === g).map(card).join('')}</div></div>`;
+  const { name, list } = related(STADIUMS, s);
+  return `<div class="more" data-view="more" data-id="${s.id}"><div class="more-head"><h3>${t.moreFrom(groupName(name))}</h3><a class="btn btn-line" href="#estadios" data-go="estadios">${t.seeAll}</a></div>
+    <div class="all-grid">${list.filter((x) => x !== s).map(card).join('')}</div></div>`;
 }
 
 const lowest = (opt) => Math.min(...STADIUMS.map((s) => priceOf(s.id, opt)));
@@ -219,7 +219,7 @@ function home() {
   <section class="all" id="estadios" data-view="home" data-id="">
     <h2>${t.allTitle}</h2><p>${t.allText}</p>
     <div class="find glass" data-blur="10">${field('home', find)}${cats('home', find)}</div>
-    <p class="count" role="status">${t.found(search(STADIUMS, find.q, find.group).length)}</p>
+    <p class="count" role="status">${t.found(search(STADIUMS, find.q, find.group, find.by).length)}</p>
     <div class="results">${results(find, card, 'all-grid')}</div>
     <a class="next" href="${askUrl()}" target="_blank" rel="noopener"><strong>${t.nextTitle}</strong><span>${t.nextText}</span></a>
   </section>
@@ -244,6 +244,7 @@ function renderPage() {
   </footer>`;
   $('.find-btn').setAttribute('aria-label', t.find);
   $('.find-btn span').textContent = t.findShort;
+  $('.top [data-act=leagues]').textContent = t.leagues;
   drawDock();
   $('[data-act=cart] .cart-label').textContent = t.cart;
   countCart();
@@ -260,9 +261,9 @@ function drawDock() {
   dock.hidden = !page;
   document.title = page ? `${byId[page].name} | YAMA Stadiums` : t.title;
   if (!page) return;
-  const g = groupOf(byId[page]);
-  dock.setAttribute('aria-label', groupName(g));
-  dock.innerHTML = `<button class="btn dock-find" type="button" data-act="find" aria-label="${t.find}">${icon.find}</button><div class="dock-row">${STADIUMS.filter((s) => groupOf(s) === g).map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
+  const { name, list } = related(STADIUMS, byId[page]);
+  dock.setAttribute('aria-label', groupName(name));
+  dock.innerHTML = `<button class="btn dock-find" type="button" data-act="find" aria-label="${t.find}">${icon.find}</button><div class="dock-row">${list.map((s) => `<a href="#${s.id}" data-dock="${s.id}" data-go="${s.id}" title="${s.name}"><img src="assets/photos/${s.id}-thumb.webp?v=9" width="112" height="75" alt="${s.name}"></a>`).join('')}</div>`
     + `<button class="btn btn-buy" type="button" data-act="buy" data-id="">${t.buy}</button>`;
 }
 // cada estádio é uma página: o endereço diz qual está aberta
@@ -475,7 +476,7 @@ function openOrder(id) {
     <div class="o-photo"><img alt=""></div>
     <div class="o-body">
       <div class="o-head"><h3 id="o-title">${t.choose}</h3><button class="btn btn-line" type="submit" value="close" formnovalidate>${t.close}</button></div>
-      <label class="field">${t.stadium}<select name="stadium">${GROUPS.map((g) => `<optgroup label="${groupName(g)}">${STADIUMS.filter((s) => groupOf(s) === g).map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label class="field">${t.stadium}<select name="stadium">${GROUPS.country.map((g) => `<optgroup label="${groupName(g)}">${STADIUMS.filter((s) => groupOf(s) === g).map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <div class="o-versions"></div>
       <label class="field o-qty">${t.qty}<input name="qty" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
       <button class="btn btn-buy" type="button" data-act="add-order">${t.add}</button>
@@ -629,8 +630,19 @@ document.addEventListener('click', (e) => {
     case 'hero-light': setHeroLight(!heroLit); break;
     case 'light': setLit(!lit); break;
     case 'add': addToCart(id, pick(id)); break;
-    case 'find': openFinder(); break;
+    case 'find': openFinder('country'); break;
     case 'f-close': fd.close(); break;
+    case 'leagues': openFinder('league'); break;
+    case 'by': {
+      const { state, root } = boxes[b.dataset.box];
+      Object.assign(state, { by: b.dataset.by, group: '' });
+      $$('.by button', root()).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      const strip = $('.cats', root());
+      strip.innerHTML = chips(b.dataset.box, state);
+      strip.scrollLeft = 0;
+      refresh(b.dataset.box);
+      break;
+    }
     case 'cat': { const box = b.dataset.box; boxes[box].state.group = b.dataset.g; refresh(box); break; }
     case 'everywhere': { const box = b.closest('dialog') ? 'menu' : 'home'; boxes[box].state.group = ''; refresh(box); break; }
     case 'cart': openCart(); break;
