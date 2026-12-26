@@ -30,10 +30,11 @@ const SPECIAL = { wembley: 'national', aviva: 'national', croke: 'national', bai
 // Usa só o fuso horário do aparelho: não pede permissão, não consulta outro site e não guarda nada.
 // Cada fuso leva ao país com estádios, o próprio ou o vizinho. Fora da lista, abre com a Inglaterra.
 const ZONES = {
-  br: 'America/Sao_Paulo America/Bahia America/Fortaleza America/Recife America/Belem America/Maceio America/Araguaina America/Manaus America/Cuiaba America/Campo_Grande America/Porto_Velho America/Boa_Vista America/Santarem America/Rio_Branco America/Eirunepe America/Noronha America/Cayenne America/Paramaribo America/Guyana',
+  br: 'America/Sao_Paulo America/Bahia America/Fortaleza America/Recife America/Belem America/Maceio America/Araguaina America/Manaus America/Cuiaba America/Campo_Grande America/Porto_Velho America/Boa_Vista America/Santarem America/Rio_Branco America/Eirunepe America/Noronha',
   ar: 'America/Argentina America/Buenos_Aires America/Cordoba America/Montevideo America/Asuncion America/Santiago America/Punta_Arenas America/Coyhaique America/La_Paz America/Lima America/Guayaquil America/Bogota America/Caracas',
   mx: 'America/Mexico_City America/Cancun America/Merida America/Monterrey America/Matamoros America/Chihuahua America/Ciudad_Juarez America/Ojinaga America/Mazatlan America/Bahia_Banderas America/Hermosillo America/Tijuana America/Guatemala America/El_Salvador America/Tegucigalpa America/Managua America/Costa_Rica America/Belize America/Panama',
   ie: 'Europe/Dublin',
+  near: 'America/Cayenne America/Paramaribo America/Guyana', // vizinhos do Brasil: veem os estádios de lá, com preço em euro
   es: 'Europe/Madrid Africa/Ceuta Atlantic/Canary Europe/Lisbon Atlantic/Madeira Atlantic/Azores Europe/Andorra Europe/Gibraltar Africa/Casablanca',
   it: 'Europe/Rome Europe/Vatican Europe/San_Marino Europe/Malta Europe/Ljubljana Europe/Zagreb Europe/Tirane Europe/Podgorica Europe/Sarajevo Europe/Athens Africa/Tunis',
   de: 'Europe/Berlin Europe/Busingen Europe/Vienna Europe/Zurich Europe/Vaduz Europe/Amsterdam Europe/Copenhagen Europe/Warsaw Europe/Prague Europe/Bratislava Europe/Budapest',
@@ -50,7 +51,9 @@ function whereabouts() {
   const region = zone && !/^(UTC|Etc)/.test(zone) ? '' : (navigator.language || '').split('-')[1]?.toLowerCase();
   return COUNTRIES.some((c) => c.id === region) ? region : 'gb';
 }
-export const home = whereabouts();
+const found = whereabouts();
+export const home = found === 'near' ? 'br' : found;
+export const inBrazil = found === 'br';
 const first = [home, ...(NEXT[home] || [])];
 const place = (g) => { const i = first.indexOf(g.id); return i < 0 ? first.length : i; };
 const nearFirst = (list) => [...list].sort((a, b) => place(a) - place(b));

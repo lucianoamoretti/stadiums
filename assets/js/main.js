@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=7';
-import { STADIUMS, UI } from './data.js?v=11';
-import { GROUPS, groupOf, related, search } from './find.js?v=2';
+import { MARKETS, priceIn } from './config.js?v=8';
+import { STADIUMS, UI } from './data.js?v=12';
+import { GROUPS, groupOf, inBrazil, related, search } from './find.js?v=3';
 import { initGlass } from './glass.js?v=4';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -12,6 +12,9 @@ const byId = Object.fromEntries(STADIUMS.map((s) => [s.id, s]));
 
 let lang = store.get('lang') || (/^pt/i.test(navigator.language) ? 'pt' : 'en');
 let t = UI[lang];
+// onde a venda acontece: define moeda, preços e contato. A pessoa pode trocar no carrinho.
+let market = new URLSearchParams(location.search).has('pais') || !MARKETS[store.get('market')] ? (inBrazil ? 'br' : 'eu') : store.get('market');
+const shop = () => MARKETS[market];
 let current = 'arena';
 let section = null;
 let stage = null;
@@ -36,13 +39,13 @@ function setHeroLight(on) {
   if (document.body.classList.contains('at-home')) paint('');
 }
 
-const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: CONFIG.currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
-const priceOf = (id, opt) => CONFIG.prices[id]?.[opt] || 0;
+const fmt = (n) => new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-IE', { style: 'currency', currency: shop().currency, maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
+const priceOf = (id, opt) => priceIn(market, id, opt);
 const pick = (id) => choice[id] || 'plain';
 const sizeText = (s) => (lang === 'pt' ? s.size : s.size.replace(/,/g, '.'));
 const photo = (id, name, small) => `assets/photos/${id}-${name}${small ? '-s' : ''}.webp?v=9`;
-const viaWa = /^\d{8,15}$/.test(CONFIG.whatsapp);
-const igUrl = `https://ig.me/m/${CONFIG.instagram}`;
+const viaWa = () => /^\d{8,15}$/.test(shop().whatsapp);
+const igUrl = () => `https://ig.me/m/${shop().instagram}`;
 const icon = {
   find: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7"/><path d="M13 13l4.5 4.5"/></svg>',
   x: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
@@ -103,8 +106,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- conteúdo ---------- */
-const leadNote = () => `<p class="lead">${t.lead(...CONFIG.leadDays)} <a href="${askUrl()}" target="_blank" rel="noopener">${t.ask}</a></p>`;
-const askUrl = () => (viaWa ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(t.askText)}` : igUrl);
+const leadNote = () => `<p class="lead">${t.lead(...shop().leadDays)} <a href="${askUrl()}" target="_blank" rel="noopener">${t.ask}</a></p>`;
+const askUrl = () => (viaWa() ? `https://wa.me/${shop().whatsapp}?text=${encodeURIComponent(t.askText)}` : igUrl());
 const versions = (id, group) => `<fieldset class="versions"><legend>${t.option}</legend>${OPTIONS.map((o) => `
   <label><input type="radio" name="${group}" value="${o}" data-version="${id}" ${pick(id) === o ? 'checked' : ''}>
     <span class="v-name">${t[o]}</span><span class="v-price">${fmt(priceOf(id, o))}</span>
@@ -239,7 +242,7 @@ function renderPage() {
   <div id="home" ${page ? 'hidden' : ''}>${home()}</div>
   <div id="page">${page ? chapter(byId[page]) : ''}</div>
   <footer class="end">
-    <div><h2>${t.footTitle}</h2><div class="end-row"><p>${t.footText}</p><a class="btn btn-buy" href="${igUrl}" target="_blank" rel="noopener">${t.footCta}</a></div></div>
+    <div><h2>${t.footTitle}</h2><div class="end-row"><p>${t.footText}</p><a class="btn btn-buy" href="${igUrl()}" target="_blank" rel="noopener">${t.footCta}</a></div></div>
     <small>${t.legal}</small>
   </footer>`;
   $('.find-btn').setAttribute('aria-label', t.find);
@@ -507,7 +510,7 @@ const cd = $('#cart');
 let cart = [];
 try { cart = JSON.parse(store.get('cart') || '[]').filter((i) => byId[i.id] && OPTIONS.includes(i.option) && i.qty >= 1 && i.qty <= 99); } catch { cart = []; }
 let buyer = { name: '', note: '' };
-const payOn = () => !!CONFIG.stripe.endpoint && cart.length > 0 && cart.every((i) => priceOf(i.id, i.option) > 0);
+const payOn = () => !!shop().stripe.endpoint && cart.length > 0 && cart.every((i) => priceOf(i.id, i.option) > 0);
 const total = () => cart.reduce((n, i) => n + priceOf(i.id, i.option) * i.qty, 0);
 function countCart() {
   const n = cart.reduce((a, i) => a + i.qty, 0), b = $('.top [data-act=cart]');
@@ -532,9 +535,9 @@ function changeQty(i, d) {
   drawCart();
   ($(`[data-act=qty][data-i="${i}"][data-d="${d}"]`, cd) || $('[data-act=cart-close]', cd)).focus();
 }
-const orderMessage = () => t.orderText({ lines: cart.map((i) => `${i.qty}x ${byId[i.id].name}, ${t[i.option].toLowerCase().replace('led', 'LED')}: ${fmt(priceOf(i.id, i.option) * i.qty)}`), total: fmt(total()), name: buyer.name.trim(), note: buyer.note.trim() });
+const orderMessage = () => t.orderText({ lines: cart.map((i) => `${i.qty}x ${byId[i.id].name}, ${t[i.option].toLowerCase().replace('led', 'LED')}: ${fmt(priceOf(i.id, i.option) * i.qty)}`), total: fmt(total()), place: t.markets[market].replace(/ \(.*/, ''), name: buyer.name.trim(), note: buyer.note.trim() });
 function drawCart(notice = '') {
-  const send = `<button class="btn ${payOn() ? 'btn-line' : 'btn-buy'}" type="button" data-act="send">${viaWa ? t.sendWa : t.sendIg}</button>`;
+  const send = `<button class="btn ${payOn() ? 'btn-line' : 'btn-buy'}" type="button" data-act="send">${viaWa() ? t.sendWa : t.sendIg}</button>`;
   cd.innerHTML = `
   <div class="c-head"><h3 id="c-title">${t.cart}</h3><button class="btn btn-line" type="button" data-act="cart-close">${t.close}</button></div>
   ${notice ? `<p class="c-notice" role="status">${notice}</p>` : ''}
@@ -547,13 +550,14 @@ function drawCart(notice = '') {
         <button type="button" data-act="qty" data-i="${k}" data-d="-1" aria-label="${t.less}">−</button><output>${i.qty}</output><button type="button" data-act="qty" data-i="${k}" data-d="1" aria-label="${t.more}">+</button>
       </div>
       <button class="c-remove" type="button" data-act="qty" data-i="${k}" data-d="0" aria-label="${t.remove}: ${byId[i.id].name}, ${t[i.option]}">${t.remove}</button></li>`).join('')}</ul>
+  <div class="c-place"><span>${t.delivery}</span><div class="by" role="group" aria-label="${t.delivery}">${['br', 'eu'].map((m) => `<button type="button" data-act="market" data-m="${m}" aria-pressed="${market === m}">${t.markets[m]}</button>`).join('')}</div></div>
   <div class="c-total"><span>${t.total}</span><b>${fmt(total())}</b></div>
   <div class="c-lead">${leadNote()}</div>
   <label class="field">${t.name}<input name="name" autocomplete="name" maxlength="80" value="${esc(buyer.name)}"></label>
   <label class="field">${t.note}<input name="note" maxlength="300" placeholder="${t.notePh}" value="${esc(buyer.note)}"></label>
   ${payOn() ? `<button class="btn btn-buy" type="button" data-act="pay">${t.pay}</button>` : ''}
   ${send}
-  <small role="status">${viaWa ? '' : t.igHelp}</small>
+  <small role="status">${viaWa() ? '' : t.igHelp}</small>
   <details><summary>${t.message}</summary><textarea class="c-msg" rows="6" readonly aria-label="${t.message}"></textarea></details>`}`;
   cd.setAttribute('aria-labelledby', 'c-title');
   if (cart.length) $('.c-msg', cd).value = orderMessage();
@@ -566,18 +570,18 @@ cd.addEventListener('click', (e) => {
 });
 function send() {
   const text = orderMessage(), status = $('small', cd);
-  if (viaWa) { open(`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); return; }
+  if (viaWa()) { open(`https://wa.me/${shop().whatsapp}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); return; }
   const ok = () => { status.textContent = t.copied; };
   const bad = () => { status.textContent = t.copyFail; $('details', cd).open = true; $('.c-msg', cd).select(); };
   // copia antes de abrir a outra aba, senão o navegador perde o foco e recusa
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, bad); else bad();
-  open(igUrl, '_blank', 'noopener');
+  open(igUrl(), '_blank', 'noopener');
 }
 // O endereço do Stripe vem do servidor em stripe/worker.js
 async function pay(btn) {
   btn.disabled = true; btn.textContent = t.paying;
   try {
-    const res = await fetch(CONFIG.stripe.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, items: cart, ...buyer }) });
+    const res = await fetch(shop().stripe.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, market, items: cart, ...buyer }) });
     const { url } = await res.json();
     if (!res.ok || !url?.startsWith('https://')) throw new Error('checkout');
     location.href = url;
@@ -645,6 +649,13 @@ document.addEventListener('click', (e) => {
     }
     case 'cat': { const box = b.dataset.box; boxes[box].state.group = b.dataset.g; refresh(box); break; }
     case 'everywhere': { const box = b.closest('dialog') ? 'menu' : 'home'; boxes[box].state.group = ''; refresh(box); break; }
+    case 'market': {
+      market = b.dataset.m; store.set('market', market);
+      const y = scrollY;
+      renderPage(); scrollTo({ top: y, behavior: 'instant' });
+      drawCart(); $(`[data-m=${market}]`, cd).focus();
+      break;
+    }
     case 'cart': openCart(); break;
     case 'cart-close': cd.close(); break;
     case 'qty': changeQty(+b.dataset.i, +b.dataset.d); break;

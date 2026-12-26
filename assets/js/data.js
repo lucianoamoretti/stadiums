@@ -3,7 +3,8 @@
 export const UI = {
   pt: {
     title: 'YAMA Stadiums: miniaturas de estádios impressas em 3D',
-    find: 'Buscar estádio', findShort: 'Buscar', findPh: 'Time ou estádio', groups: 'Categorias', by: { country: 'País', league: 'Liga' }, leagues: 'Ligas', every: 'Todos',
+    find: 'Buscar estádio', findShort: 'Buscar', findPh: 'Time ou estádio', groups: 'Categorias', by: { country: 'País', league: 'Liga' }, leagues: 'Ligas',
+    delivery: 'Entrega', markets: { br: 'Brasil (R$)', eu: 'Outros países (€)' }, every: 'Todos',
     found: (n) => (n === 1 ? '1 estádio' : `${n} estádios`),
     none: (q) => (q ? `Nenhum estádio encontrado para “${q}”.` : 'Nenhum estádio aqui ainda.'),
     everywhere: 'Buscar em todos', askNew: 'Pedir este estádio', moreFrom: (g) => `Mais estádios: ${g}`, seeAll: 'Ver todos',
@@ -56,7 +57,7 @@ export const UI = {
     copied: 'Pedido copiado. Cole na conversa do Instagram.',
     copyFail: 'Não deu para copiar. Abra a mensagem do pedido, copie e cole na conversa.',
     askText: 'Olá! Queria saber o prazo para uma miniatura de estádio.',
-    orderText: (o) => `Olá! Quero fazer este pedido:\n${o.lines.join('\n')}\nTotal no site: ${o.total}${o.name ? `\nNome: ${o.name}` : ''}${o.note ? `\nObservações: ${o.note}` : ''}\nQual é o prazo?`,
+    orderText: (o) => `Olá! Quero fazer este pedido:\n${o.lines.join('\n')}\nTotal no site: ${o.total}\nEntrega: ${o.place}${o.name ? `\nNome: ${o.name}` : ''}${o.note ? `\nObservações: ${o.note}` : ''}\nQual é o prazo?`,
     footTitle: 'Qual estádio falta na sua estante?',
     footText: 'Conte qual é e a gente conversa sobre fazer a miniatura.',
     footCta: 'Falar no Instagram',
@@ -65,7 +66,8 @@ export const UI = {
   },
   en: {
     title: 'YAMA Stadiums: 3D-printed stadium miniatures',
-    find: 'Find a stadium', findShort: 'Search', findPh: 'Team or stadium', groups: 'Categories', by: { country: 'Country', league: 'League' }, leagues: 'Leagues', every: 'All',
+    find: 'Find a stadium', findShort: 'Search', findPh: 'Team or stadium', groups: 'Categories', by: { country: 'Country', league: 'League' }, leagues: 'Leagues',
+    delivery: 'Delivery', markets: { br: 'Brazil (R$)', eu: 'Other countries (€)' }, every: 'All',
     found: (n) => (n === 1 ? '1 stadium' : `${n} stadiums`),
     none: (q) => (q ? `No stadium found for “${q}”.` : 'No stadiums here yet.'),
     everywhere: 'Search all', askNew: 'Ask for this stadium', moreFrom: (g) => `More stadiums: ${g}`, seeAll: 'See all',
@@ -118,7 +120,7 @@ export const UI = {
     copied: 'Order copied. Paste it into the Instagram chat.',
     copyFail: 'Could not copy. Open the order message, copy it and paste it into the chat.',
     askText: 'Hi! I would like to know the lead time for a stadium miniature.',
-    orderText: (o) => `Hi! I'd like to place this order:\n${o.lines.join('\n')}\nTotal on the site: ${o.total}${o.name ? `\nName: ${o.name}` : ''}${o.note ? `\nNotes: ${o.note}` : ''}\nHow long will it take?`,
+    orderText: (o) => `Hi! I'd like to place this order:\n${o.lines.join('\n')}\nTotal on the site: ${o.total}\nDelivery: ${o.place}${o.name ? `\nName: ${o.name}` : ''}${o.note ? `\nNotes: ${o.note}` : ''}\nHow long will it take?`,
     footTitle: 'Which stadium is missing from your shelf?',
     footText: 'Tell us which one and we can talk about making it.',
     footCta: 'Message on Instagram',

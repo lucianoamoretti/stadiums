@@ -21,3 +21,7 @@ Sempre que mudar um preço, rode `npx wrangler deploy` outra vez. O Worker usa o
 O frete não é cobrado à parte. Inclua no preço ou crie uma tarifa de entrega no Stripe e acrescente `shipping_options` em `worker.js`.
 
 A chave secreta nunca vai para o `config.js` nem para o GitHub.
+
+## Brasil
+
+As vendas em reais usam `brasil.stripe.endpoint`, no `config.js`. Se o dinheiro for para a conta de quem vende no Brasil, publique um segundo Worker com a chave dessa conta (`npx wrangler deploy --name stadiums-br` e `npx wrangler secret put STRIPE_SECRET_KEY --name stadiums-br`). Se for para a mesma conta, repita o endereço do primeiro.

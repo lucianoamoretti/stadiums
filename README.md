@@ -18,6 +18,8 @@ Tudo fica em `assets/js/config.js`.
 
 - `prices`: preço de cada estádio, em euros. `plain` é sem LED, `led` é com LED e stand, e `key` é o chaveiro. Enquanto o valor for 0, o "a partir de" não aparece na página inicial.
 - `leadDays`: dias para imprimir, mínimo e máximo.
+- `base`: preço padrão, para os estádios que estiverem com 0 em `prices`.
+- `brasil`: preços em reais, contato e pagamento de quem vende no Brasil. Quem acessa do Brasil vê esses valores; no carrinho dá para trocar o lugar de entrega.
 - `stripe`: pagamento com cartão, desligado por enquanto. O passo a passo está em `stripe/README.md`.
 - `whatsapp`: número com código do país, só dígitos. Com ele preenchido, o carrinho abre o WhatsApp com o pedido já escrito. Vazio, o pedido vai pelo Instagram.
 - `instagram`: usuário, sem o @.

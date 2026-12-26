@@ -9,6 +9,8 @@ export const CONFIG = {
   // plain = sem LED. led = com LED, stand com USB e botão liga/desliga. key = chaveiro.
   // Valores em euros. Ex.: arena: { plain: 90, led: 120, key: 10 }
   currency: 'EUR',
+  // Preço padrão: vale para todo estádio que estiver com 0 na lista abaixo.
+  base: { plain: 0, led: 0, key: 0 },
   prices: {
     baixada: { plain: 0, led: 0, key: 0 },
     olimpico: { plain: 0, led: 0, key: 0 },
@@ -64,4 +66,29 @@ export const CONFIG = {
     // Países que o checkout aceita para entrega (código de duas letras).
     shippingCountries: ['IE'],
   },
+
+  // Vendas no Brasil: quem acessa de lá vê os preços em reais e fala com quem imprime lá.
+  // Os valores são próprios, sem conversão do euro.
+  brasil: {
+    currency: 'BRL',
+    // WhatsApp de quem vende no Brasil, só números. Ex.: '5551999999999'.
+    // Com os dois contatos vazios, o pedido vai para os contatos lá de cima.
+    whatsapp: '',
+    instagram: '',
+    // Preço padrão em reais, para todos os estádios. Ex.: { plain: 450, led: 600, key: 50 }
+    base: { plain: 0, led: 0, key: 0 },
+    // Só os que tiverem preço diferente do padrão. Ex.: arena: { plain: 500, led: 650, key: 50 },
+    prices: {},
+    leadDays: [3, 7],
+    stripe: { endpoint: '', shippingCountries: ['BR'] },
+  },
 };
+
+// Junta os dados de cada lugar de venda. Não precisa mexer aqui.
+const { brasil, ...europe } = CONFIG;
+const ownContact = brasil.whatsapp || brasil.instagram;
+export const MARKETS = {
+  eu: europe,
+  br: { ...brasil, whatsapp: ownContact ? brasil.whatsapp : europe.whatsapp, instagram: brasil.instagram || europe.instagram },
+};
+export const priceIn = (market, id, option) => MARKETS[market].prices[id]?.[option] || MARKETS[market].base[option] || 0;
